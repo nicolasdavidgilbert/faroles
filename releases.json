@@ -1,1 +1,14 @@
-[]
+[
+  {
+    "version": "0.4.0",
+    "date": "2026-12-26T18:46:10Z",
+    "notes": [
+      "Primera versión pública de Faroles para Android.",
+      "Tutorial interactivo, niveles sin fin y reto diario.",
+      "Funciona sin conexión y envía las partidas al recuperarla."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.4.0/faroles-0.4.0.apk",
+    "size": 942589,
+    "sha256": "e2f225b5ad31b07c560df13bff8db3bcf4561d5d079d5f4755df76af5c91c64e"
+  }
+]
