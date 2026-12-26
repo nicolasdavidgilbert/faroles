@@ -1,0 +1,19 @@
+# Faroles
+
+Juego de lógica: coloca faroles para iluminar todo el barrio sin que se alumbren entre sí. Basado en el puzle clásico Akari, con espejos, reto diario y niveles generados sin fin, siempre con solución única.
+
+TypeScript sin framework. Necesita Node 24.
+
+```sh
+npm install
+npm run dev     # http://localhost:5173, recarga al guardar
+npm test
+npm run build   # genera dist/index.html
+```
+
+- `src/engine.ts`: reglas, solver y generador
+- `src/game.ts`, `src/tutorial.ts`: interfaz y lecciones
+- `api/runs.ts`: recibe las partidas de prueba (necesita `DATABASE_URL`)
+- `db/`, `tools/db.ts`: esquema e informes
+
+Las skills de `.claude/skills` son de [gamedev-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills), con licencia Apache 2.0.

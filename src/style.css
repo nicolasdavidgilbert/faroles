@@ -1,0 +1,46 @@
+:root{--night:#101c33;--street:#223357;--ink:#f6ecd8;--soft:#a9b7d3;--lamp:#ffc75a;--brick:#d9694a;color-scheme:dark}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0}
+body{background:var(--night);color:var(--ink);font:17px/1.4 "Trebuchet MS","Fira Sans",system-ui,sans-serif;overscroll-behavior:none}
+main{max-width:480px;min-height:100dvh;margin:auto;display:flex;flex-direction:column;gap:14px;padding:max(14px,env(safe-area-inset-top)) 18px max(16px,env(safe-area-inset-bottom))}
+#game{height:100dvh}
+h1{font-size:38px;line-height:1.1;margin:0;color:var(--lamp)}
+h2{font-size:21px;margin:0}
+p{margin:0}
+.top{display:flex;align-items:center;justify-content:space-between;min-height:48px;gap:12px}
+#count{min-width:48px;text-align:right;color:var(--soft);font-variant-numeric:tabular-nums}
+.lead{color:var(--soft)}
+button{font:inherit;color:inherit;border:0;background:none;border-radius:14px;min-height:48px;padding:0 16px;cursor:pointer;touch-action:manipulation}
+button:active{transform:scale(.97)}
+button:focus-visible,canvas:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.icon{width:48px;padding:0;background:var(--street);font-size:22px}
+.big{background:var(--lamp);color:#2b1c05;font-weight:700;min-height:56px}
+.second{background:var(--street)}
+.link{color:var(--soft);text-decoration:underline}
+#town{width:100%;height:150px;display:block}
+.area{display:flex;align-items:center;justify-content:space-between}
+.area button:disabled{color:#56678a}
+.houses{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
+.houses button{padding:0;background:var(--street);color:var(--ink);font-variant-numeric:tabular-nums}
+.houses .lit{background:#6b5130;color:#ffe2a3}
+.houses .now{box-shadow:inset 0 0 0 3px var(--lamp)}
+.houses button:disabled{background:#172540;color:#7485a6;cursor:default}
+.coach{min-height:76px;text-align:center;display:grid;place-items:center;text-wrap:balance}
+.stage{flex:1;min-height:0;display:grid;place-items:center;overflow:hidden}
+#board{display:block;touch-action:manipulation;border-radius:16px}
+footer{display:flex;gap:10px;min-height:64px;align-items:center}
+footer button{flex:1;padding:0 8px}
+#tools button{background:var(--street)}
+#tools button:disabled{color:#7485a6}
+#done{flex-wrap:wrap}
+#done div{flex-basis:100%;display:flex;justify-content:space-between;align-items:baseline}
+#done strong{font-size:23px;color:var(--lamp)}
+#done span{color:var(--soft)}
+#done .lesson{flex-direction:column;gap:4px}
+#done .lesson span{color:var(--ink)}
+.note{color:var(--soft);font-size:14px;text-align:center;text-wrap:balance}
+dialog{background:#1a2947;color:var(--ink);border:0;border-radius:18px;width:min(92vw,430px);max-height:85dvh}
+dialog::backdrop{background:#070d1bcc}
+dialog button{width:100%}
+pre{font-size:13px;overflow:auto;max-height:45dvh;color:var(--soft)}
