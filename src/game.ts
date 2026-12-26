@@ -9,6 +9,11 @@ const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayNum = (k: string) => Math.round(Date.parse(k + 'T00:00:00Z') / 864e5);
 
+// --- App Android (Capacitor): puente nativo sin librerías en la web ---
+type Bridge = { isNativePlatform(): boolean; nativePromise(plugin: string, method: string, o?: object): Promise<any>; addListener(plugin: string, event: string, cb: (e: any) => void): void };
+const bridge = (window as unknown as { Capacitor?: Bridge }).Capacitor;
+const app = bridge?.isNativePlatform() ? bridge : null;
+
 // --- Guardado local ---
 type Run = { id: string; conflicts: number; resets: number; level: string; start: string; seconds: number; taps: number; undos: number; hints: number; won: boolean };
 type Save = { done: number[]; daily: string; streak: number; mute: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[] };
@@ -19,16 +24,30 @@ if (save.done.some(i => i >= 12)) save.mir = true;
 const store = () => { try { localStorage.setItem('faroles', JSON.stringify(save)); } catch { /* modo privado */ } };
 
 // --- Envío de datos: lo local es solo una cola por si no hay conexión ---
-const VERSION = '0.2';
+const VERSION = app ? '0.3a' : '0.3'; // la «a» distingue la app de la web
+const API = (app ? 'https://faroles.nicogilbert.es' : '') + '/api/runs';
 function uuid() {
   const b = crypto.getRandomValues(new Uint8Array(16)); b[6] = b[6] & 15 | 64; b[8] = b[8] & 63 | 128; // randomUUID no existe en http
   const h = [...b].map(x => x.toString(16).padStart(2, '0')).join('');
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
 }
 if (!save.player) save.player = uuid();
-const who = new URLSearchParams(location.search).get('de')?.trim(); // enlace por persona: ?de=Ana
-if (who && /^[\p{L}\p{N} _-]{1,24}$/u.test(who)) save.tester = who;
-store();
+function setTester(url: string) { // enlace por persona: ?de=Ana
+  let who: string | undefined;
+  try { who = new URL(url).searchParams.get('de')?.trim(); } catch { /* enlace raro */ }
+  if (who && /^[\p{L}\p{N} _-]{1,24}$/u.test(who)) save.tester = who;
+  store();
+  $('note').textContent = `Versión de prueba: guardamos niveles, tiempos, toques y pistas para mejorar el juego${save.tester ? `, con el nombre «${save.tester}»` : ''}.`;
+}
+setTester(location.href);
+if (app) {
+  void app.nativePromise('App', 'getLaunchUrl').then(r => { if (r?.url) setTester(r.url); }).catch(() => {});
+  app.addListener('App', 'appUrlOpen', e => setTester(e.url));
+  app.addListener('App', 'backButton', () => {
+    const d = $<HTMLDialogElement>('dlg');
+    if (d.open) d.close(); else if (!$('game').hidden) $('back').click(); else void app.nativePromise('App', 'minimizeApp');
+  });
+}
 let sending = false;
 function mark() { if (!save.pending.includes(run.id)) save.pending.push(run.id); store(); void flush(); }
 async function flush() {
@@ -37,7 +56,7 @@ async function flush() {
   if (!batch.length) { save.pending = []; return; }
   sending = true; let settled = false;
   try {
-    const r = await fetch('/api/runs', { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
+    const r = await fetch(API, { method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ player: save.player, tester: save.tester || null, version: VERSION, runs: batch }) });
     settled = r.ok || r.status === 400; // un 400 nunca se arreglará reintentando
   } catch { /* sin conexión: queda en cola */ }
@@ -386,7 +405,7 @@ $('next').onclick = () => { if (inLesson) { if (lessonAt < queue.length - 1) { l
 $('share').onclick = async () => {
   const rows = p.rows.map((r, y) => [...r].map((c, x) => c === '.' ? '🟨' : c === '/' || c === '\\' ? '🪞' : (x + y) % 2 ? '🏠' : '🏡').join('')).join('\n');
   const text = `Faroles ${todayKey}\n🏮 ${run.seconds} s · pistas: ${run.hints} · racha: ${save.streak}\n${rows}`;
-  try { if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $('share').textContent = 'Copiado'; setTimeout(() => { $('share').textContent = 'Compartir'; }, 1500); } } catch { /* cancelado */ }
+  try { if (app) await app.nativePromise('Share', 'share', { text }); else if (navigator.share) await navigator.share({ text }); else { await navigator.clipboard.writeText(text); $('share').textContent = 'Copiado'; setTimeout(() => { $('share').textContent = 'Compartir'; }, 1500); } } catch { /* cancelado */ }
 };
 document.addEventListener('visibilitychange', () => {
   if ($('game').hidden || won) return;
@@ -442,5 +461,4 @@ $('data').onclick = () => {
   $<HTMLDialogElement>('dlg').showModal();
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('stats').textContent!); $('copy').textContent = 'Copiado'; } catch { $('copy').textContent = 'Selecciona el texto y cópialo'; } };
-$('note').textContent = `Versión de prueba: guardamos niveles, tiempos, toques y pistas para mejorar el juego${save.tester ? `, con el nombre «${save.tester}»` : ''}.`;
 home(); void flush();

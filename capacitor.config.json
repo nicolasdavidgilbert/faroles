@@ -1,0 +1,7 @@
+{
+  "appId": "es.nicogilbert.faroles",
+  "appName": "Faroles",
+  "webDir": "dist",
+  "backgroundColor": "#101c33",
+  "plugins": { "SystemBars": { "style": "DARK" } }
+}

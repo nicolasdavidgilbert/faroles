@@ -1,0 +1,6 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": { "namespace": "android_app", "package_name": "es.nicogilbert.faroles", "sha256_cert_fingerprints": ["FB:C4:95:84:7C:A6:E3:16:17:C8:09:F6:0B:C4:9C:F4:70:11:D0:CF:C4:FD:54:41:C3:F9:A4:39:36:C3:47:00"] }
+  }
+]

@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Faroles</string>
+    <string name="title_activity_main">Faroles</string>
+    <string name="package_name">es.nicogilbert.faroles</string>
+    <string name="custom_url_scheme">es.nicogilbert.faroles</string>
+</resources>

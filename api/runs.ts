@@ -48,11 +48,14 @@ on conflict (id) do update set seconds = excluded.seconds, taps = excluded.taps,
 where runs.player = excluded.player and excluded.seconds >= runs.seconds and excluded.taps >= runs.taps and (excluded.won or not runs.won)`;
 
 export type Query = (text: string, params: unknown[]) => Promise<unknown>;
-const reply = (status: number, ok: boolean) => Response.json({ ok }, { status, headers: { 'Cache-Control': 'no-store' } });
+const APP = 'https://localhost'; // origen de la app Android (Capacitor)
+const fromApp = (req: Request) => req.headers.get('origin') === APP;
+const cors = { 'Access-Control-Allow-Origin': APP, 'Access-Control-Allow-Headers': 'content-type', 'Access-Control-Allow-Methods': 'POST', Vary: 'Origin' };
 
 export async function handle(req: Request, query: Query): Promise<Response> {
+  const reply = (status: number, ok: boolean) => Response.json({ ok }, { status, headers: { 'Cache-Control': 'no-store', ...(fromApp(req) ? cors : {}) } });
   const site = req.headers.get('sec-fetch-site');
-  if (site && site !== 'same-origin') return reply(403, false);
+  if (site && site !== 'same-origin' && !fromApp(req)) return reply(403, false);
   if (Number(req.headers.get('content-length') ?? 0) > MAX_BYTES) return reply(413, false);
   const text = await req.text();
   if (text.length > MAX_BYTES) return reply(413, false);
@@ -68,8 +71,12 @@ export async function handle(req: Request, query: Query): Promise<Response> {
 
 export async function POST(req: Request): Promise<Response> {
   const url = process.env.DATABASE_URL;
-  if (!url) return reply(503, false);
+  if (!url) return handle(req, () => Promise.reject(new Error('sin base de datos')));
   const { neon } = await import('@neondatabase/serverless');
   const sql = neon(url);
   return handle(req, (text, params) => sql.query(text, params));
+}
+
+export function OPTIONS(req: Request): Response {
+  return new Response(null, { status: fromApp(req) ? 204 : 403, headers: fromApp(req) ? cors : {} });
 }

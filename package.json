@@ -1,6 +1,6 @@
 {
   "name": "faroles",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -11,9 +11,17 @@
     "levels": "node tools/generate.ts",
     "test": "node --test test/*.test.ts",
     "build": "node tools/build.ts",
+    "android": "npm run build && cap sync android && cd android && ./gradlew assembleDebug",
     "report": "vercel env run -e production -- node tools/db.ts report"
   },
   "dependencies": {
+    "@capacitor/android": "9.2.1",
+    "@capacitor/app": "9.0.3",
+    "@capacitor/core": "9.2.1",
+    "@capacitor/share": "9.0.3",
     "@neondatabase/serverless": "1.2.2"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "9.2.1"
   }
 }

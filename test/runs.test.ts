@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { clean, handle, POST } from '../api/runs.ts';
+import { clean, handle, OPTIONS, POST } from '../api/runs.ts';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const run = (o = {}) => ({ id: id(1), level: 'T1', start: '2026-12-26T20:00:00.000Z', seconds: 5, taps: 3, undos: 0, hints: 0, conflicts: 0, resets: 0, won: true, ...o });
@@ -31,4 +31,12 @@ test('la API responde sin filtrar errores internos', async () => {
 test('sin base de datos responde 503 para que el juego reintente', async () => {
   delete process.env.DATABASE_URL;
   assert.equal((await POST(post(body()))).status, 503);
+});
+test('CORS solo para la app Android', async () => {
+  const ok = async () => {}, from = (origin: string) => ({ origin, 'sec-fetch-site': 'cross-site' });
+  const app = await handle(post(body(), from('https://localhost')), ok);
+  assert.equal(app.status, 200); assert.equal(app.headers.get('access-control-allow-origin'), 'https://localhost');
+  assert.equal((await handle(post(body(), from('https://malo.example')), ok)).status, 403);
+  const pre = (origin: string) => OPTIONS(new Request('http://x', { method: 'OPTIONS', headers: { origin } })).status;
+  assert.equal(pre('https://localhost'), 204); assert.equal(pre('https://malo.example'), 403);
 });
