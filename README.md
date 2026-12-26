@@ -2,6 +2,8 @@
 
 Juego de lógica: coloca faroles para iluminar todo el barrio sin que se alumbren entre sí. Basado en el puzle clásico Akari, con espejos, reto diario y niveles generados sin fin, siempre con solución única.
 
+Cada push a `main` se publica en Vercel.
+
 TypeScript sin framework. Necesita Node 24.
 
 ```sh
