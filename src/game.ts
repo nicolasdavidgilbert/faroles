@@ -48,7 +48,7 @@ if (app) {
     if (d.open) d.close(); else if (!$('game').hidden) $('back').click(); else void app.nativePromise('App', 'minimizeApp');
   });
 }
-let sending = false;
+let sending = false, retry = 0 as unknown as ReturnType<typeof setTimeout>;
 function mark() { if (!save.pending.includes(run.id)) save.pending.push(run.id); store(); void flush(); }
 async function flush() {
   if (sending || !location.protocol.startsWith('http')) return;
@@ -61,7 +61,7 @@ async function flush() {
     settled = r.ok || r.status === 400; // un 400 nunca se arreglará reintentando
   } catch { /* sin conexión: queda en cola */ }
   sending = false;
-  if (!settled) return;
+  if (!settled) { clearTimeout(retry); retry = setTimeout(() => void flush(), 15_000); return; }
   const same = new Set(batch.filter(b => JSON.stringify(b) === JSON.stringify(save.runs.find(r => r.id === b.id))).map(b => b.id));
   save.pending = save.pending.filter(id => !same.has(id)); store();
   if (save.pending.length) void flush();

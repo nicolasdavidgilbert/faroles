@@ -6,3 +6,4 @@ investigacion-mercado.md
 node_modules
 .env*
 android
+*.apk

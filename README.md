@@ -13,6 +13,8 @@ npm test
 npm run build   # genera dist/index.html
 ```
 
+La app Android usa Capacitor y necesita JDK 21 y el SDK de Android: `npm run android` genera `android/app/build/outputs/apk/debug/app-debug.apk`.
+
 - `src/engine.ts`: reglas, solver y generador
 - `src/game.ts`, `src/tutorial.ts`: interfaz y lecciones
 - `api/runs.ts`: recibe las partidas de prueba (necesita `DATABASE_URL`)
