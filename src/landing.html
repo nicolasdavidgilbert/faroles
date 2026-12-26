@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101c33">
+<title>Faroles, un juego de lógica para encender el barrio</title>
+<meta name="description" content="Coloca faroles, ilumina cada calle y evita que se alumbren entre sí. Gratis en el navegador y en Android.">
+<meta property="og:title" content="Faroles">
+<meta property="og:description" content="Un juego de lógica para encender el barrio, farol a farol.">
+<meta property="og:image" content="https://faroles.nicogilbert.es/portada.png">
+<link rel="icon" href="/icono.svg">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="bar"><a class="brand" href="/">Faroles</a><nav><a href="/android">App para Android</a><a href="/jugar" class="go">Jugar</a></nav></header>
+<main>
+  <section class="hero">
+    <div class="pitch">
+      <h1>El barrio está a oscuras. Enciéndelo.</h1>
+      <p>Faroles es un juego de lógica: pon luz en todas las calles sin que dos faroles se alumbren entre sí.</p>
+      <div class="actions"><a class="big" id="play" href="/jugar">Jugar gratis</a><a class="second" href="/android">Descargar para Android</a></div>
+    </div>
+    <div class="try"><canvas id="demo" tabindex="0" aria-label="Tablero de prueba. Flechas para moverte, espacio para poner o quitar un farol."></canvas><p id="say" aria-live="polite">Pruébalo aquí: toca una calle.</p></div>
+  </section>
+  <section class="rules">
+    <h2>Tres reglas y ya sabes jugar</h2>
+    <div class="rule"><canvas data-rows="...../.#.#./....." data-lamps="2" role="img" aria-label="Un farol ilumina su fila y su columna hasta chocar con una casa"></canvas><div><h3>La luz va en línea recta</h3><p>Cada farol alumbra en las cuatro direcciones hasta que una casa le tapa el paso.</p></div></div>
+    <div class="rule"><canvas data-rows="..../#..#" data-lamps="0,3" role="img" aria-label="Dos faroles en la misma calle, unidos por una línea roja"></canvas><div><h3>Dos faroles no pueden verse</h3><p>Si se alumbran entre sí, uno sobra. El juego te lo marca en rojo al momento.</p></div></div>
+    <div class="rule"><canvas data-rows=".../.2./..." data-lamps="1,3" role="img" aria-label="Una casa con el número 2 y dos faroles a su lado"></canvas><div><h3>El número manda</h3><p>Una casa con un 2 quiere dos faroles pegados a ella. Ni uno más ni uno menos.</p></div></div>
+  </section>
+  <section class="more">
+    <h2>Siempre queda otra calle</h2>
+    <p>Los niveles no se acaban y se van complicando. Todos tienen una única solución, a la que se llega pensando, nunca adivinando.</p>
+    <p>Cada día hay un reto nuevo, igual para todo el mundo. Y en Android puedes jugar sin conexión.</p>
+    <a class="big" href="/jugar">Encender mi barrio</a>
+  </section>
+</main>
+<canvas id="town" aria-hidden="true"></canvas>
+<footer><p>Versión de prueba. Al jugar guardamos niveles, tiempos, toques y pistas para mejorar el juego.</p><a href="https://github.com/nicolasdavidgilbert/faroles">Código en GitHub</a></footer>
+<script type="module">/*JS*/</script>
+</body>
+</html>

@@ -27,9 +27,14 @@ const handler = (req: IncomingMessage, res: ServerResponse) => {
   } else if (req.url === '/api/runs' && req.method === 'POST') { // sin DATABASE_URL responde 503 y el juego guarda en cola
     let body = ''; req.setEncoding('utf8'); req.on('data', d => { if (body.length < 30_000) body += d; });
     req.on('end', async () => { const r = await POST(new Request('http://local/api/runs', { method: 'POST', body })); res.writeHead(r.status, { 'Content-Type': 'application/json' }); res.end(await r.text()); });
-  } else if (req.url === '/' || req.url?.startsWith('/?')) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(readFileSync(path('dist/index.html'), 'utf8').replace('</body>', () => reload + '</body>'));
-  } else { res.writeHead(404); res.end(); }
+  } else {
+    const url = new URL(req.url ?? '/', 'http://local'), page = ({ '/': 'index', '/jugar': 'jugar', '/android': 'android' } as Record<string, string>)[url.pathname];
+    if (url.pathname === '/' && url.searchParams.has('de')) { res.writeHead(307, { Location: '/jugar' + url.search }); res.end(); }
+    else if (page) {
+      res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
+      res.end(readFileSync(path(`dist/${page}.html`), 'utf8').replace('</body>', () => reload + '</body>'));
+    } else if (url.pathname === '/icono.svg') { res.writeHead(200, { 'Content-Type': 'image/svg+xml' }); res.end(readFileSync(path('public/icono.svg'))); }
+    else { res.writeHead(404); res.end(); }
+  }
 };
 for (const host of hosts) createServer(handler).listen(port, host, () => console.log(`Faroles en http://${host}:${port}`));

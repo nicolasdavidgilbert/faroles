@@ -4,6 +4,10 @@
   "buildCommand": "node tools/build.ts",
   "outputDirectory": "dist",
   "regions": ["fra1"],
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/", "has": [{ "type": "query", "key": "de" }], "destination": "/jugar", "permanent": false }
+  ],
   "headers": [
     {
       "source": "/(.*)",

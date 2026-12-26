@@ -21,3 +21,12 @@ La app Android usa Capacitor y necesita JDK 21 y el SDK de Android: `npm run and
 - `db/`, `tools/db.ts`: esquema e informes
 
 Las skills de `.claude/skills` son de [gamedev-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills), con licencia Apache 2.0.
+
+## Publicar una versión de la app
+
+1. Sube `version` en `package.json` y añade su sección en `CHANGELOG.md`.
+2. Haz commit y ejecuta `npm run release`.
+
+Compila el APK, lo sube a GitHub Releases y actualiza la lista de https://faroles.nicogilbert.es/android.
+
+La web tiene tres páginas: `/` (presentación), `/jugar` (el juego) y `/android` (descargas). La app se genera desde `dist-app/`, que solo contiene el juego.

@@ -7,14 +7,17 @@ def junitVersion = rootProject.ext.junitVersion
 def androidxJunitVersion = rootProject.ext.androidxJunitVersion
 def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 
+def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
+def (vMajor, vMinor, vPatch) = appVersion.tokenize('.')*.toInteger()
+
 android {
     namespace = "es.nicogilbert.faroles"
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId "es.nicogilbert.faroles"
         minSdkVersion rootProject.ext.minSdkVersion
-        versionCode 1
-        versionName "0.3.0"
+        versionCode vMajor * 10000 + vMinor * 100 + vPatch
+        versionName appVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -25,6 +28,8 @@ android {
     buildTypes {
         release {
             minifyEnabled true
+            // Clave de pruebas de este equipo: permite actualizar sobre lo ya instalado. Cambiar antes de Play Store.
+            signingConfig signingConfigs.debug
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

@@ -39,6 +39,8 @@ footer button{flex:1;padding:0 8px}
 #done span{color:var(--soft)}
 #done .lesson{flex-direction:column;gap:4px}
 #done .lesson span{color:var(--ink)}
+.web{display:flex;justify-content:center;gap:24px}
+.web a{color:var(--soft);min-height:44px;display:grid;place-items:center}
 .note{color:var(--soft);font-size:14px;text-align:center;text-wrap:balance}
 dialog{background:#1a2947;color:var(--ink);border:0;border-radius:18px;width:min(92vw,430px);max-height:85dvh}
 dialog::backdrop{background:#070d1bcc}

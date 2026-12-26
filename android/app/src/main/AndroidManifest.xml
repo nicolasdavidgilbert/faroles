@@ -23,13 +23,14 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
 
-            <!-- Los enlaces por persona (?de=Ana) abren la app si está instalada -->
+            <!-- Solo /jugar abre la app; la landing y /android son siempre del navegador -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https" />
                 <data android:host="faroles.nicogilbert.es" />
+                <data android:path="/jugar" />
             </intent-filter>
 
         </activity>
