@@ -31,7 +31,7 @@ button:focus-visible,canvas:focus-visible{outline:3px solid #fff;outline-offset:
 #board{display:block;touch-action:manipulation;border-radius:16px}
 footer{display:flex;gap:10px;min-height:64px;align-items:center}
 footer button{flex:1;padding:0 8px}
-#tools button{background:var(--street)}
+#tools button{background:var(--street);white-space:pre-line}
 #tools button:disabled{color:#7485a6}
 #done{flex-wrap:wrap}
 #done div{flex-basis:100%;display:flex;justify-content:space-between;align-items:baseline}

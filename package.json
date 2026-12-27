@@ -1,6 +1,6 @@
 {
   "name": "faroles",
-  "version": "0.4.1",
+  "version": "0.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,6 +16,7 @@
     "report": "vercel env run -e production -- node tools/db.ts report"
   },
   "dependencies": {
+    "@capacitor-community/admob": "9.1.2",
     "@capacitor/android": "9.2.1",
     "@capacitor/app": "9.0.3",
     "@capacitor/core": "9.2.1",

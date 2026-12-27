@@ -1,5 +1,9 @@
 # Versiones de la app Android
 
+## 0.5.0
+- Cada dispositivo empieza con 3 pistas.
+- Al gastarlas, puedes ver un vídeo para conseguir otra (de momento, vídeos de prueba).
+
 ## 0.4.1
 - Nueva firma definitiva de la app.
 - Si tienes la 0.4.0 o una anterior, desinstálala antes: empezarás desde el nivel 1. Solo pasa esta vez.

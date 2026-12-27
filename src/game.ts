@@ -1,3 +1,4 @@
+import { adPrivacy, watchAd } from './ads.ts';
 import { daily, endless, FIXED, hint, parse, status } from './engine.ts';
 import type { Puzzle } from './engine.ts';
 import { fit, box, house, lantern, mix } from './art.ts';
@@ -17,8 +18,8 @@ const app = bridge?.isNativePlatform() ? bridge : null;
 
 // --- Guardado local ---
 type Run = { id: string; conflicts: number; resets: number; level: string; start: string; seconds: number; taps: number; undos: number; hints: number; won: boolean };
-type Save = { done: number[]; daily: string; streak: number; mute: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[] };
-const save: Save = { done: [], daily: '', streak: 0, mute: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [] };
+type Save = { done: number[]; daily: string; streak: number; mute: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean };
+const save: Save = { done: [], daily: '', streak: 0, mute: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false };
 try { Object.assign(save, JSON.parse(localStorage.getItem('faroles') || '{}')); } catch { /* sin guardado previo */ }
 if (save.done.length) save.tut = true; // quien ya jugaba no repite el tutorial
 if (save.done.some(i => i >= 12)) save.mir = true;
@@ -38,7 +39,7 @@ function setTester(url: string) { // enlace por persona: ?de=Ana
   try { who = new URL(url).searchParams.get('de')?.trim(); } catch { /* enlace raro */ }
   if (who && /^[\p{L}\p{N} _-]{1,24}$/u.test(who)) save.tester = who;
   store();
-  $('note').textContent = `Versión de prueba: guardamos niveles, tiempos, toques y pistas para mejorar el juego${save.tester ? `, con el nombre «${save.tester}»` : ''}.`;
+  $('note').textContent = `Versión de prueba: guardamos niveles, tiempos, toques y pistas para mejorar el juego${save.tester ? `, con el nombre «${save.tester}»` : ''}.${app ? ' Si eliges ver un vídeo por una pista, Google recibe datos del dispositivo para mostrarlo.' : ''}`;
 }
 setTester(location.href);
 if (app) {
@@ -171,7 +172,7 @@ function clear() {
   const n = p.cells.length;
   s = new Int8Array(n); past = []; won = false; wave = 0; focus = -1; cursor = -1;
   shown = new Float32Array(n); from = new Float32Array(n); goal = new Float32Array(n); begin = new Float32Array(n); popAt = new Float32Array(n);
-  $('tools').hidden = inLesson; $('lessonbar').hidden = !inLesson; $('done').hidden = true; rings.clear();
+  tipButton(); $('tools').hidden = inLesson; $('lessonbar').hidden = !inLesson; $('done').hidden = true; rings.clear();
   coach(isDaily ? 'Un barrio nuevo cada día, igual para todos.' : COACH[level] || '');
   update(-1); resize();
 }
@@ -345,9 +346,31 @@ board.addEventListener('keydown', e => {
 });
 $('undo').onclick = () => { const q = past.pop(); if (!q || won) return; run.undos++; s = q; focus = -1; rings.clear(); coach(''); note(247, 0, .1, .06); update(-1); };
 $('reset').onclick = () => { if (!won) { run.resets++; clear(); } };
+// Tres pistas por dispositivo; después, en la app, cada vídeo da otra.
+let adBusy = false;
+function tipButton() {
+  const b = $('hint') as HTMLButtonElement; b.disabled = adBusy;
+  b.textContent = adBusy ? 'Cargando…' : save.tips > 0 ? `Pista (${save.tips})` : app ? 'Ver vídeo:\n+1 pista' : 'Sin pistas';
+  const more = document.getElementById('more'); if (more) more.hidden = save.tips > 0 || inLesson; // solo existe en la web
+}
+async function refill() {
+  if (adBusy) return;
+  if (!app) { coach('Has gastado tus 3 pistas. En la app para Android puedes conseguir más.'); return; }
+  const at = run.id, here = () => run.id === at && !won && !$('game').hidden, seconds = clock();
+  adBusy = true; tipButton();
+  const r = await watchAd(app, { muted: save.mute, wanted: here, onReward: () => { save.tips++; store(); }, onPrivacy: () => { save.adPrivacy = true; store(); } });
+  adBusy = false; tipButton();
+  if (!here()) return;
+  if (r !== 'none') { spent = seconds * 1000; t0 = performance.now(); } // el vídeo no cuenta como tiempo de juego
+  coach(r === 'reward' ? 'Has ganado una pista. Úsala cuando quieras.' : r === 'closed' ? 'Para ganar la pista hay que ver el vídeo entero.' : 'Ahora no hay ningún vídeo disponible. Comprueba la conexión o prueba más tarde.');
+}
+$('privacy').onclick = () => {
+  if (app) adPrivacy(app).catch(() => { $('privacy').textContent = 'No se pudo abrir. Comprueba la conexión.'; });
+};
 $('hint').onclick = () => {
-  if (won) return; const h = hint(p, s); if (!h) return;
-  run.hints++;
+  if (won) return; if (save.tips < 1) { void refill(); return; }
+  const h = hint(p, s); if (!h) return;
+  run.hints++; save.tips--; store(); tipButton();
   if (h.kind === 'wrong') { setCell(h.cell, 0); coach('Esa casilla estaba mal. La he vaciado.'); }
   else {
     setCell(h.cell, 1);
@@ -389,6 +412,7 @@ function firstPending() { const s = new Set(save.done); let i = 0; while (s.has(
 function home(show?: number) {
   ticket++;
   $('game').hidden = true; $('home').hidden = false;
+  $('privacy').hidden = !(app && save.adPrivacy); $('privacy').textContent = 'Privacidad de los anuncios';
   const n = save.done.length, next = firstPending(), today = save.daily === dayKey();
   const alive = save.daily && dayNum(dayKey()) - dayNum(save.daily) <= 2 ? save.streak : 0;
   const last = Math.floor(next / AREA);
