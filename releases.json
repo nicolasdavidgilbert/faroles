@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.5.0",
+    "date": "2026-12-27T13:20:13Z",
+    "notes": [
+      "Cada dispositivo empieza con 3 pistas.",
+      "Al gastarlas, puedes ver un vídeo para conseguir otra (de momento, vídeos de prueba)."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.5.0/faroles-0.5.0.apk",
+    "size": 8988116,
+    "sha256": "4d8c806526b7dd932bdf6f65d43bc981b25ae17c937e19182783b95ac24d3d87"
+  },
+  {
     "version": "0.4.1",
     "date": "2026-12-27T09:20:32Z",
     "notes": [
