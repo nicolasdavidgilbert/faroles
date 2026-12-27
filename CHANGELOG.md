@@ -1,5 +1,9 @@
 # Versiones de la app Android
 
+## 0.4.1
+- Nueva firma definitiva de la app.
+- Si tienes la 0.4.0 o una anterior, desinstálala antes: empezarás desde el nivel 1. Solo pasa esta vez.
+
 ## 0.4.0
 - Primera versión pública de Faroles para Android.
 - Tutorial interactivo, niveles sin fin y reto diario.

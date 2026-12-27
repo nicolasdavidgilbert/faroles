@@ -1,7 +1,8 @@
 // npm run release: compila el APK de la versión de package.json, lo publica en GitHub Releases
 // y actualiza releases.json, de donde sale /android. Con --solo-lista solo regenera releases.json.
 import { execFileSync } from 'node:child_process';
-import { copyFileSync, readFileSync, writeFileSync } from 'node:fs';
+import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), REPO = 'nicolasdavidgilbert/faroles';
@@ -28,12 +29,18 @@ if (get('git', ['status', '--porcelain'])) stop('Hay cambios sin guardar. Haz co
 if (get('git', ['branch', '--show-current']) !== 'main') stop('Publica desde main.');
 if (get('git', ['ls-remote', '--tags', 'origin', tag])) stop(`La versión ${version} ya existe. Sube el número en package.json.`);
 run('npm', ['test']);
+const built = root + 'android/app/build/outputs/apk/release/app-release.apk';
+rmSync(built, { force: true }); // que nunca se publique uno antiguo
 run('npm', ['run', 'android']);
+// Un APK con otra firma no se podría instalar encima del anterior.
+const FIRMA = '1a690d28475cc96a1ae78b26841ef78713d85d1b4c7440079963cccd5e814e83';
+const certs = get(homedir() + '/Android/Sdk/build-tools/36.1.0/apksigner', ['verify', '--print-certs', built]);
+if (!certs.includes(FIRMA)) stop('El APK no lleva la firma definitiva de Faroles.');
 const apk = `faroles-${version}.apk`;
-copyFileSync(root + 'android/app/build/outputs/apk/release/app-release.apk', root + apk);
+copyFileSync(built, root + apk);
 run('git', ['push', 'origin', 'main']);
 run('gh', ['release', 'create', tag, apk, '--repo', REPO, '--target', get('git', ['rev-parse', 'HEAD']), '--title', `Faroles ${version}`, '--notes', notes!]);
 refresh();
 run('git', ['add', 'releases.json']);
-run('git', ['commit', '-m', `Publica Faroles ${version} en /android`]);
+run('git', ['commit', '-m', `Publica Faroles ${version} en /android\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`]);
 run('git', ['push', 'origin', 'main']);

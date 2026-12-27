@@ -10,6 +10,11 @@ def androidxEspressoCoreVersion = rootProject.ext.androidxEspressoCoreVersion
 def appVersion = new groovy.json.JsonSlurper().parse(file('../../package.json')).version
 def (vMajor, vMinor, vPatch) = appVersion.tokenize('.')*.toInteger()
 
+// Clave definitiva: vive fuera del repo. Sin ella, el APK de release sale sin firmar.
+def firmaFile = new File(System.getProperty('user.home'), '.config/faroles-firma/firma.properties')
+def firma = new Properties()
+if (firmaFile.exists()) firmaFile.withInputStream { firma.load(it) }
+
 android {
     namespace = "es.nicogilbert.faroles"
     compileSdk = rootProject.ext.compileSdkVersion
@@ -25,11 +30,20 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (firmaFile.exists()) {
+            definitiva {
+                storeFile file(firma.storeFile)
+                storePassword firma.storePassword
+                keyAlias firma.keyAlias
+                keyPassword firma.storePassword
+            }
+        }
+    }
     buildTypes {
         release {
             minifyEnabled true
-            // Clave de pruebas de este equipo: permite actualizar sobre lo ya instalado. Cambiar antes de Play Store.
-            signingConfig signingConfigs.debug
+            signingConfig signingConfigs.findByName('definitiva')
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
