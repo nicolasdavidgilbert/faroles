@@ -1,5 +1,16 @@
 [
   {
+    "version": "0.4.1",
+    "date": "2026-12-27T09:20:32Z",
+    "notes": [
+      "Nueva firma definitiva de la app.",
+      "Si tienes la 0.4.0 o una anterior, desinstálala antes: empezarás desde el nivel 1. Solo pasa esta vez."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.4.1/faroles-0.4.1.apk",
+    "size": 942589,
+    "sha256": "276e5dbbdb0236c7e2115aa79cef3e9439c0e321399948fb170fa10aef51b1c1"
+  },
+  {
     "version": "0.4.0",
     "date": "2026-12-26T18:46:10Z",
     "notes": [
