@@ -18,4 +18,10 @@ test('la API compilada como en Vercel arranca y guarda todas las filas', async (
     async (_: string, p: string[]) => { rows = JSON.parse(p[0]).length; });
   assert.equal(res.status, 200);
   assert.equal(rows, 50);
+  // Repasar «Cómo se juega» registra T8; una partida inválida no debe tirar las demás.
+  runs[0].level = 'T8'; runs[1].level = 'nivel raro';
+  const mixed = await api.handle(new Request('https://x/api/runs', { method: 'POST', body: JSON.stringify({ player: crypto.randomUUID(), version: '0.5.0a', runs }) }),
+    async (_: string, p: string[]) => { rows = JSON.parse(p[0]).length; });
+  assert.equal(mixed.status, 200);
+  assert.equal(rows, 49);
 });

@@ -14,7 +14,7 @@ test('acepta datos válidos y elimina ids repetidos', () => {
 });
 test('rechaza todo lo que no cuadra', () => {
   const bad = [null, 3, [], {}, body({ player: 'x' }), body({ tester: '<script>' }), body({ tester: 'a'.repeat(25) }), body({ version: '' }), body({ runs: [] }),
-    body({ runs: Array(51).fill(run()) }), body({ runs: [null] }), ...[{ id: 'x' }, { level: "1'; drop" }, { level: 'T8' }, { won: 1 }, { seconds: -1 }, { taps: 1.5 }, { hints: '1' },
+    body({ runs: Array(51).fill(run()) }), body({ runs: [null] }), ...[{ id: 'x' }, { level: "1'; drop" }, { level: 'T9' }, { won: 1 }, { seconds: -1 }, { taps: 1.5 }, { hints: '1' },
       { seconds: 1e9 }, { start: 'ayer' }, { start: '1999-01-01' }, { conflicts: undefined }].map(o => body({ runs: [run(o)] }))];
   bad.forEach((b, i) => assert.equal(clean(b), null, `caso ${i}`));
 });

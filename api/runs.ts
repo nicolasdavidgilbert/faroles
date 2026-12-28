@@ -7,10 +7,10 @@ export type Row = {
 };
 const MAX_BYTES = 24_000, MAX_RUNS = 50;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const LEVEL = /^(T[1-7]|espejo|[1-9]\d{0,5}|\d{4}-\d{2}-\d{2})$/;
+const LEVEL = /^(T[1-8]|espejo|[1-9]\d{0,5}|\d{4}-\d{2}-\d{2})$/;
 const NAME = /^[\p{L}\p{N} _-]{1,24}$/u;
 
-// Devuelve null si algo no cuadra; nunca "arregla" datos raros.
+// Devuelve null si el envío no cuadra. Una partida rara se descarta sola: antes tiraba las otras 49 de la tanda.
 export function clean(body: unknown): Row[] | null {
   if (typeof body !== 'object' || body === null) return null;
   const { player, tester, version, runs } = body as Record<string, unknown>;
@@ -19,20 +19,24 @@ export function clean(body: unknown): Row[] | null {
   if (typeof version !== 'string' || !/^[\w.]{1,12}$/.test(version)) return null;
   if (!Array.isArray(runs) || !runs.length || runs.length > MAX_RUNS) return null;
   const out = new Map<string, Row>();
-  for (const r of runs as Record<string, unknown>[]) {
-    if (typeof r !== 'object' || r === null) return null;
-    if (typeof r.id !== 'string' || !UUID.test(r.id) || typeof r.level !== 'string' || !LEVEL.test(r.level) || typeof r.won !== 'boolean') return null;
-    const at = typeof r.start === 'string' && r.start.length <= 30 ? Date.parse(r.start) : NaN;
-    if (!(at > Date.UTC(2026, 0) && at < Date.UTC(2100, 0))) return null;
-    const n: Record<string, number> = {};
-    for (const k of ['seconds', 'taps', 'undos', 'hints', 'conflicts', 'resets']) {
-      const v = r[k];
-      if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 1_000_000) return null;
-      n[k] = v;
-    }
-    out.set(r.id, { id: r.id, player, tester: (tester as string) ?? null, level: r.level, started_at: new Date(at).toISOString(), won: r.won, version, ...n } as Row);
+  for (const r of runs) { const row = cleanRun(r, player, (tester as string) ?? null, version); if (row) out.set(row.id, row); }
+  if (out.size < runs.length) console.warn('runs: descartadas', runs.length - out.size, 'de', runs.length); // solo cantidades
+  return out.size ? [...out.values()] : null;
+}
+
+function cleanRun(value: unknown, player: string, tester: string | null, version: string): Row | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const r = value as Record<string, unknown>;
+  if (typeof r.id !== 'string' || !UUID.test(r.id) || typeof r.level !== 'string' || !LEVEL.test(r.level) || typeof r.won !== 'boolean') return null;
+  const at = typeof r.start === 'string' && r.start.length <= 30 ? Date.parse(r.start) : NaN;
+  if (!(at > Date.UTC(2026, 0) && at < Date.UTC(2100, 0))) return null;
+  const n: Record<string, number> = {};
+  for (const k of ['seconds', 'taps', 'undos', 'hints', 'conflicts', 'resets']) {
+    const v = r[k];
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0 || v > 1_000_000) return null;
+    n[k] = v;
   }
-  return [...out.values()];
+  return { id: r.id, player, tester, level: r.level, started_at: new Date(at).toISOString(), won: r.won, version, ...n } as Row;
 }
 
 // Un solo parámetro JSON. Reenviar es seguro: actualiza la misma partida, solo si es del mismo jugador y no retrocede.
