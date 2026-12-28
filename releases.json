@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.7.0",
+    "date": "2026-12-28T20:51:15Z",
+    "notes": [
+      "Nueve barrios distintos: cada 20 niveles cambian el paisaje, las casas, los colores y los faroles.",
+      "Mapa de barrios para ver por dónde vas y volver a los anteriores.",
+      "Al resolver un nivel se enciende también su paisaje.",
+      "El reto diario visita un barrio diferente cada día."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.7.0/faroles-0.7.0.apk",
+    "size": 9246269,
+    "sha256": "fb5e5c09e55a94bb947ebef980c1761190a05b1e461e96bd10fbd084faab9ccf"
+  },
+  {
     "version": "0.6.1",
     "date": "2026-12-28T20:27:09Z",
     "notes": [
