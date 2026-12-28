@@ -1,5 +1,9 @@
 # Versiones de la app Android
 
+## 0.6.0
+- Avisos opcionales: reto diario a la hora que elijas y un recordatorio si llevas tres días sin jugar.
+- El juego avisa al abrirse cuando hay una versión nueva.
+
 ## 0.5.1
 - Arreglado el envío de partidas: las que no llegaron se reenvían solas al abrir el juego con internet.
 

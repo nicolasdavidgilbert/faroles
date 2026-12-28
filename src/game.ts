@@ -1,4 +1,6 @@
 import { adPrivacy, watchAd } from './ads.ts';
+import { armNotices, noticesAllowed, pickNews, PUSH, setPush, TIENDA } from './avisos.ts';
+import type { NoticePrefs } from './avisos.ts';
 import { daily, endless, FIXED, hint, parse, status } from './engine.ts';
 import type { Puzzle } from './engine.ts';
 import { fit, box, house, lantern, mix } from './art.ts';
@@ -18,8 +20,8 @@ const app = bridge?.isNativePlatform() ? bridge : null;
 
 // --- Guardado local ---
 type Run = { id: string; conflicts: number; resets: number; level: string; start: string; seconds: number; taps: number; undos: number; hints: number; won: boolean };
-type Save = { done: number[]; daily: string; streak: number; mute: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean };
-const save: Save = { done: [], daily: '', streak: 0, mute: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false };
+type Save = { done: number[]; daily: string; streak: number; mute: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; avisos: NoticePrefs; seen: string[] };
+const save: Save = { done: [], daily: '', streak: 0, mute: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
 try { Object.assign(save, JSON.parse(localStorage.getItem('faroles') || '{}')); } catch { /* sin guardado previo */ }
 if (save.done.length) save.tut = true; // quien ya jugaba no repite el tutorial
 if (save.done.some(i => i >= 12)) save.mir = true;
@@ -48,8 +50,8 @@ if (app) {
   void app.nativePromise('App', 'getLaunchUrl').then(r => { if (r?.url) setTester(r.url); }).catch(() => {});
   app.addListener('App', 'appUrlOpen', e => setTester(e.url));
   app.addListener('App', 'backButton', () => {
-    const d = $<HTMLDialogElement>('dlg');
-    if (d.open) d.close(); else if (!$('game').hidden) $('back').click(); else void app.nativePromise('App', 'minimizeApp');
+    const d = document.querySelector<HTMLDialogElement>('dialog[open]');
+    if (d) d.close(); else if (!$('game').hidden) $('back').click(); else void app.nativePromise('App', 'minimizeApp');
   });
 }
 let sending = false, retry = 0 as unknown as ReturnType<typeof setTimeout>;
@@ -254,7 +256,7 @@ function win() {
       save.daily = todayKey;
     }
   } else if (!save.done.includes(level)) save.done.push(level);
-  mark(); buzz(60);
+  mark(); buzz(60); if (isDaily) rearm();
   [0, 2, 3, 5, 7].forEach((k, n) => note(tone(k), .25 + n * .09, .7, .11));
   coach('');
   setTimeout(() => {
@@ -262,12 +264,12 @@ function win() {
     $('tools').hidden = $('lessonbar').hidden = true; $('done').hidden = false;
     $('doneTitle').parentElement!.className = inLesson ? 'lesson' : '';
     if (inLesson) {
-      $('doneTitle').textContent = '¡Bien!'; $('doneInfo').textContent = queue[lessonAt].good; $('share').hidden = true;
+      $('doneTitle').textContent = '¡Bien!'; $('doneInfo').textContent = queue[lessonAt].good; $('share').hidden = $('remind').hidden = true;
       $('next').textContent = lessonAt < queue.length - 1 ? 'Siguiente' : '¡A jugar!'; resize(); return;
     }
     $('doneTitle').textContent = '¡Barrio encendido!';
     $('doneInfo').textContent = `${run.seconds} s${isDaily ? ` · racha ${save.streak}` : ''}`;
-    $('share').hidden = !isDaily;
+    $('share').hidden = !isDaily; $('remind').hidden = !(app && isDaily && !save.avisos.reto);
     $('next').textContent = isDaily || lastOfArea() ? 'Ver mi barrio' : 'Siguiente';
   }, calm ? 100 : 750);
 }
@@ -446,4 +448,64 @@ $('data').onclick = () => {
   $<HTMLDialogElement>('dlg').showModal();
 };
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('stats').textContent!); $('copy').textContent = 'Copiado'; } catch { $('copy').textContent = 'Selecciona el texto y cópialo'; } };
-home(); void flush();
+
+// --- Avisos ---
+const doneToday = () => save.daily === dayKey();
+const rearm = () => { if (app) void armNotices(app, save.avisos, doneToday); };
+async function setNotice(change: Partial<NoticePrefs>): Promise<boolean> {
+  if (!app) return false;
+  const on = Object.values(change).includes(true);
+  if (on && !await noticesAllowed(app, true)) { showNotices('Android tiene bloqueados los avisos de Faroles. Puedes permitirlos en Ajustes → Aplicaciones → Faroles → Notificaciones.'); return false; }
+  if (change.push !== undefined) change = { push: await setPush(app, change.push) };
+  Object.assign(save.avisos, change); store(); rearm(); showNotices(); return true;
+}
+function showNotices(note = '') {
+  const a = save.avisos;
+  $<HTMLInputElement>('aReto').checked = a.reto; $<HTMLInputElement>('aBarrio').checked = a.barrio; $<HTMLInputElement>('aPush').checked = a.push;
+  $<HTMLSelectElement>('aHora').value = String(a.hora); $<HTMLSelectElement>('aHora').disabled = !a.reto;
+  $('aPushRow').hidden = !PUSH; $('aNote').textContent = note;
+}
+$('alerts').hidden = !app;
+$('alerts').onclick = () => { showNotices(); $<HTMLDialogElement>('avisos').showModal(); };
+$('aReto').onchange = () => void setNotice({ reto: $<HTMLInputElement>('aReto').checked });
+$('aBarrio').onchange = () => void setNotice({ barrio: $<HTMLInputElement>('aBarrio').checked });
+$('aPush').onchange = () => void setNotice({ push: $<HTMLInputElement>('aPush').checked });
+$('aHora').onchange = () => { save.avisos.hora = Number($<HTMLSelectElement>('aHora').value); store(); rearm(); };
+$('remind').onclick = async () => { const ok = await setNotice({ reto: true }); $('remind').hidden = true; coach(ok ? `Te avisaré sobre las ${save.avisos.hora}:00. Puedes cambiarlo en «Avisos».` : 'Los avisos están bloqueados en los ajustes de Android.'); resize(); };
+
+function showNews(n: { id: string; text: string; button: string; link: string }) {
+  $('newsText').textContent = n.text; $('news').hidden = false;
+  const a = $<HTMLAnchorElement>('newsGo'); a.hidden = !n.link; a.textContent = n.button; if (n.link) a.href = n.link;
+  $('newsNo').textContent = n.link ? 'Ahora no' : 'Entendido';
+  $('newsNo').onclick = () => { $('news').hidden = true; save.seen = [...save.seen.filter(x => x !== n.id), n.id].slice(-20); store(); };
+}
+let newsAt = -Infinity;
+async function checkNews() {
+  if (performance.now() - newsAt < 36e5 || !location.protocol.startsWith('http')) return;
+  newsAt = performance.now();
+  try {
+    const r = await fetch((app ? 'https://faroles.nicogilbert.es' : '') + '/avisos.json', { cache: 'no-store' });
+    if (!r.ok) return;
+    const n = pickNews(await r.json(), { version: '__VERSION__', app: !!app, store: TIENDA, seen: save.seen, today: dayKey() });
+    if (n) showNews(n);
+  } catch { newsAt = -Infinity; /* sin conexión: se mira la próxima vez */ }
+}
+function follow(go: unknown) { // al tocar una notificación
+  if (go !== 'reto' || doneToday() || (inLesson && !$('game').hidden)) return;
+  document.querySelector<HTMLDialogElement>('dialog[open]')?.close();
+  if (!$('game').hidden) { if (isDaily) return; leave(); }
+  void open(0, true);
+}
+if (app) {
+  app.addListener('LocalNotifications', 'localNotificationActionPerformed', e => follow(e?.notification?.extra?.go));
+  if (PUSH) {
+    app.addListener('PushNotifications', 'pushNotificationActionPerformed', e => follow(e?.notification?.data?.go));
+    app.addListener('PushNotifications', 'pushNotificationReceived', e => { // con el juego abierto Android no la muestra
+      const text = [e?.title, e?.body].filter(x => typeof x === 'string' && x).join('. ').slice(0, 300);
+      if (text) showNews({ id: 'push', text, button: '', link: '' });
+    });
+    if (save.avisos.push) void noticesAllowed(app).then(ok => { if (ok) void setPush(app, true); });
+  }
+}
+document.addEventListener('visibilitychange', () => { if (!document.hidden) { rearm(); void checkNews(); } });
+home(); void flush(); rearm(); void checkNews();

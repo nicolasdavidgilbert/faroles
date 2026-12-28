@@ -46,3 +46,15 @@ dialog{background:#1a2947;color:var(--ink);border:0;border-radius:18px;width:min
 dialog::backdrop{background:#070d1bcc}
 dialog button{width:100%}
 pre{font-size:13px;overflow:auto;max-height:45dvh;color:var(--soft)}
+.news{background:var(--street);border-radius:16px;padding:14px 16px;display:grid;gap:10px}
+.news div{display:flex;gap:10px;align-items:center}
+.news a{flex:1;border-radius:14px;min-height:48px;display:grid;place-items:center;text-decoration:none}
+#remind{flex-basis:100%}
+#avisos{padding:20px}
+#avisos label{display:flex;gap:14px;align-items:center;min-height:56px;padding:8px 0}
+#avisos label span{font-size:15px;color:var(--soft)}
+#avisos b{display:block;font-size:17px;color:var(--ink)}
+#avisos input{width:26px;height:26px;flex:none;accent-color:var(--lamp)}
+#avisos .hour{padding-left:40px;color:var(--soft)}
+#avisos select{font:inherit;color:var(--ink);background:var(--street);border:0;border-radius:10px;min-height:48px;padding:0 12px}
+#avisos .note{min-height:20px;margin:8px 0}

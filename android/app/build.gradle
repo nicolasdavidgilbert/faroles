@@ -70,3 +70,13 @@ try {
 } catch(Exception e) {
     logger.info("google-services.json not found, google-services plugin not applied. Push Notifications won't work")
 }
+
+// Con la push activada en el juego y sin Firebase en la app, activarla la cerraría: las dos cosas o ninguna.
+def checkPush = tasks.register('checkPush') {
+    def html = file('src/main/assets/public/index.html')
+    def firebase = file('google-services.json')
+    doLast {
+        if (html.text.contains('PUSH = true;') != firebase.exists()) throw new GradleException('El juego copiado y google-services.json no coinciden. Usa npm run android.')
+    }
+}
+tasks.matching { it.name == 'preBuild' }.configureEach { dependsOn checkPush }

@@ -30,3 +30,9 @@ Las skills de `.claude/skills` son de [gamedev-skills](https://github.com/gamede
 Compila el APK, lo sube a GitHub Releases y actualiza la lista de https://faroles.nicogilbert.es/android.
 
 La web tiene tres páginas: `/` (presentación), `/jugar` (el juego) y `/android` (descargas). La app se genera desde `dist-app/`, que solo contiene el juego.
+
+## Avisos
+
+- **Al abrir el juego:** `avisos.json` se genera solo. La versión nueva sale de `releases.json`. Para mandar un mensaje, rellena `src/aviso.json` con un `id` distinto cada vez y publica la web.
+- **Recordatorios del móvil:** reto diario y vuelta al barrio (`src/avisos.ts`). Son opcionales y a hora aproximada.
+- **Push:** solo se incluye si existe `android/app/google-services.json` (no está en el repo). Se envía desde la consola de Firebase, con el dato opcional `go=reto` para abrir el reto.

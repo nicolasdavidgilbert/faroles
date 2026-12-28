@@ -33,6 +33,7 @@ const handler = (req: IncomingMessage, res: ServerResponse) => {
     else if (page) {
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' });
       res.end(readFileSync(path(`dist/${page}.html`), 'utf8').replace('</body>', () => reload + '</body>'));
+    } else if (url.pathname === '/avisos.json') { res.writeHead(200, { 'Content-Type': 'application/json' }); res.end(readFileSync(path('dist/avisos.json')));
     } else if (url.pathname === '/icono.svg') { res.writeHead(200, { 'Content-Type': 'image/svg+xml' }); res.end(readFileSync(path('public/icono.svg'))); }
     else { res.writeHead(404); res.end(); }
   }

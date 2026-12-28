@@ -3,5 +3,13 @@
   "appName": "Faroles",
   "webDir": "dist-app",
   "backgroundColor": "#101c33",
-  "plugins": { "SystemBars": { "style": "DARK" } }
+  "plugins": {
+    "SystemBars": {
+      "style": "DARK"
+    },
+    "LocalNotifications": {
+      "smallIcon": "ic_aviso",
+      "iconColor": "#F2B04A"
+    }
+  }
 }
