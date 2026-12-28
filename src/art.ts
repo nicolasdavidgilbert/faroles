@@ -5,7 +5,7 @@ const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 export const mix = (a: string, b: string, t: number) => { const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 export const box = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 
-export const { WORLDS, house, lantern, scene } = (() => {
+export const { WORLDS, house, lantern, scene, pen } = (() => {
 let g: CanvasRenderingContext2D; // lienzo en uso; los dibujos de casas y luces van en una casilla de 1 × 1
 const unit=()=>Math.hypot(g.getTransform().a,g.getTransform().b); // las sombras se miden en píxeles reales
 const fall=(v:number,n:number)=>((v%n)+n)%n;
@@ -128,7 +128,8 @@ function scene(to: CanvasRenderingContext2D, world: World, w: number, h: number,
   for (let i = 0; i < n; i++) house(to, i * w / n + s * .03, h - 34 - s * .95 - i % 2 * 6, s, i, i < lit ? 1 : 0, '', '', world);
   for (let i = 1; i < n; i++) if (i <= lit) { g = to; const x = i * w / n - 3, y = h - 38; glowAt(x, y - 8, 52, world.glow); lantern(to, x - 23, y - 23, 46, 1, false, world); }
 }
-return { WORLDS, house, lantern, scene: Object.assign(scene, {
+const pen = { R, C, E, P, L, Q, rnd, at, glowAt, unit, use(to: CanvasRenderingContext2D) { g = to; }, get g() { return g; } }; // para el mapa
+return { WORLDS, house, lantern, pen, scene: Object.assign(scene, {
   front(to: CanvasRenderingContext2D, world: World, w: number, h: number, t: number) { g = to; world.front?.(w, h, t); },
   glow(to: CanvasRenderingContext2D, x: number, y: number, r: number, c: string) { g = to; glowAt(x, y, r, c); },
 }) };

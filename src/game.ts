@@ -4,6 +4,7 @@ import type { NoticePrefs } from './avisos.ts';
 import { daily, endless, FIXED, hint, parse, status } from './engine.ts';
 import type { Puzzle } from './engine.ts';
 import { fit, box, house, lantern, mix, scene, skin, worldAt, worldName, WORLDS } from './art.ts';
+import { drawArea, drawMarker, MAP, mapNode } from './mapa.ts';
 import type { World } from './art.ts';
 import { LEVELS } from './levels.ts';
 import { MIRROR, TUTORIAL } from './tutorial.ts';
@@ -11,7 +12,7 @@ import type { Lesson } from './tutorial.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const screen = (id: string) => { for (const x of ['home', 'map', 'settings', 'game']) $(x).hidden = x !== id; };
+const screen = (id: string) => { for (const x of ['home', 'settings', 'game']) $(x).hidden = x !== id; };
 let world: World = WORLDS[0];
 function wear(t: World) { // viste la interfaz con los colores del barrio
   world = t; const e = document.documentElement.style;
@@ -59,7 +60,7 @@ if (app) {
   app.addListener('App', 'appUrlOpen', e => setTester(e.url));
   app.addListener('App', 'backButton', () => {
     const d = document.querySelector<HTMLDialogElement>('dialog[open]');
-    if (d) d.close(); else if (!$('game').hidden) $('back').click(); else if (!$('settings').hidden || !$('map').hidden) home(area); else void app.nativePromise('App', 'minimizeApp');
+    if (d) d.close(); else if (!$('game').hidden) $('back').click(); else if (!$('settings').hidden) home(true); else void app.nativePromise('App', 'minimizeApp');
   });
 }
 let sending = false, retry = 0 as unknown as ReturnType<typeof setTimeout>;
@@ -280,7 +281,7 @@ function win() {
     $('doneInfo').textContent = `${run.seconds} s${isDaily ? ` · racha ${save.streak}` : ''}`;
     $('share').hidden = !isDaily; $('remind').hidden = !(app && isDaily && !save.avisos.reto);
     if (!isDaily && areaDone()) $('doneTitle').textContent = `¡${worldName(Math.floor(level / AREA))}, completo!`;
-    $('next').textContent = isDaily ? 'Ver mi barrio' : areaDone() ? 'Ver el mapa' : lastOfArea() ? 'Ver mi barrio' : 'Siguiente'; resize();
+    $('next').textContent = isDaily || lastOfArea() ? 'Ver el mapa' : 'Siguiente'; resize();
   }, calm ? 100 : 750);
 }
 
@@ -409,7 +410,7 @@ const leave = () => { if (!won) run.seconds = Math.round(clock()); mark(); };
 $('back').onclick = () => { leave(); home(); };
 $('skip').onclick = () => { leave(); endLessons(); };
 $('how').onclick = () => teach([...TUTORIAL, ...MIRROR], () => { save.mir = true; store(); home(); });
-$('next').onclick = () => { if (inLesson) { if (lessonAt < queue.length - 1) { lessonAt++; startLesson(); } else endLessons(); } else if (isDaily) home(); else if (areaDone()) map(); else if (lastOfArea()) home(Math.floor(level / AREA)); else open(level + 1); };
+$('next').onclick = () => { if (inLesson) { if (lessonAt < queue.length - 1) { lessonAt++; startLesson(); } else endLessons(); } else if (isDaily || lastOfArea()) home(); else open(level + 1); };
 $('share').onclick = async () => {
   const rows = p.rows.map((r, y) => [...r].map((c, x) => c === '.' ? '🟨' : c === '/' || c === '\\' ? '🪞' : (x + y) % 2 ? '🏠' : '🏡').join('')).join('\n');
   const text = `Faroles ${todayKey}\n🏮 ${run.seconds} s · pistas: ${run.hints} · racha: ${save.streak}\n${rows}`;
@@ -419,91 +420,107 @@ document.addEventListener('visibilitychange', () => {
   if ($('game').hidden || won) return;
   if (document.hidden) { spent += performance.now() - t0; run.seconds = Math.round(spent / 1000); mark(); } else t0 = performance.now();
 });
-addEventListener('resize', () => { resize(); if (!$('settings').hidden) lane(); if (!$('map').hidden) map(); });
-new ResizeObserver(() => { if (!$('home').hidden) town(); }).observe($('sky'));
+addEventListener('resize', () => { resize(); if (!$('settings').hidden) lane(); });
+new ResizeObserver(() => { if (!$('home').hidden && laid !== $('sky').clientWidth + 'x' + $('sky').clientHeight) home(true); }).observe($('sky'));
 
-// --- Barrio ---
+// --- Mapa: pantalla principal ---
 const AREA = 20;
-let area = 0;
-let townRaf = 0;
-function town() { // 20 casas, una por nivel; cada cuatro encendidas aparece una luz en la calle
-  cancelAnimationFrame(townRaf);
-  const c = $<HTMLCanvasElement>('town'), w = c.parentElement!.clientWidth, h = c.parentElement!.clientHeight; if (!w || !h) return;
-  const g = fit(c, w, h), k = w / 390, H = h / k, z = 39, t = world, lit = save.done.filter(i => Math.floor(i / AREA) === area).length;
-  g.scale(k, k); scene(g, t, 390, H, 0, 0);
-  for (let i = 0; i < AREA; i++) { // la fila del fondo va primero
-    const j = (i + 10) % AREA, back = j >= 10;
-    house(g, j % 10 * z + (back ? -z * .1 : 0), H - 14 - z * (back ? 1.66 : .94), z * (back ? 1.1 : 1), j * 5 + 1, save.done.includes(area * AREA + j) ? 1 : 0, '', '', t);
-  }
-  for (let i = 0; i < Math.floor(lit / 4); i++) { const x = (i * 2 + 1) * z; scene.glow(g, x, H - 18, 34, t.glow); lantern(g, x - 14, H - 32, 28, 1, false, t); }
-  if (!t.front) return;
-  if (calm) { scene.front(g, t, 390, H, 0); return; }
-  const base = document.createElement('canvas'); base.width = c.width; base.height = c.height; base.getContext('2d')!.drawImage(c, 0, 0);
-  let was = 0;
-  const step = (now: number) => {
-    if ($('home').hidden) return;
-    townRaf = requestAnimationFrame(step); if (now - was < 30) return; was = now; // unos 30 por segundo bastan
-    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, 0, 0); g.restore(); scene.front(g, t, 390, H, now / 1000);
-  };
-  townRaf = requestAnimationFrame(step);
-}
-// --- Mapa ---
-const thumbs = new Map<string, HTMLCanvasElement>();
-function thumb(t: World, open: boolean) {
-  const key = t.id + open; let c = thumbs.get(key);
-  if (!c) {
-    c = document.createElement('canvas'); const g = fit(c, 124, 124), k = 124 / 230; g.scale(k, k);
-    scene(g, t, 230, 230, 2, 2); scene.front(g, t, 230, 230, 0);
-    if (!open) { g.fillStyle = '#0a0e1ea0'; g.fillRect(0, 0, 230, 230); } thumbs.set(key, c);
-  }
-  const copy = document.createElement('canvas'), g = fit(copy, 124, 124); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); return copy;
-}
-function map() {
-  ticket++; screen('map');
-  const last = Math.floor(firstPending() / AREA), n = Math.ceil((last + 2) / WORLDS.length) * WORLDS.length, done = new Set(save.done), w = $('map').clientWidth, x0 = 84, x1 = w - 84;
-  area = last; wear(worldAt(last));
-  $('stops').replaceChildren(...Array.from({ length: n }, (_, a) => {
-    const t = worldAt(a), up = worldAt(a + 1), li = document.createElement('li'), b = document.createElement('button'), open = a <= last;
-    const lit = Array.from({ length: AREA }, (_, k) => done.has(a * AREA + k)).filter(Boolean).length;
-    li.style.background = `linear-gradient(to top, ${t.page}, ${a < n - 1 ? up.page : t.page})`; li.style.setProperty('--ring', open ? t.accent : '#66718f');
-    if (a === last) { li.className = 'here'; b.setAttribute('aria-current', 'step'); }
-    const say = !open ? `Niveles ${a * AREA + 1} a ${a * AREA + AREA}` : a === last ? `Estás aquí: ${lit} de ${AREA}` : `${lit} de ${AREA} encendidas`;
-    b.innerHTML = `<span><b>${worldName(a)}</b><span>${say}</span></span>`; b.prepend(thumb(t, open)); b.disabled = !open; b.onclick = () => home(a);
-    if (a < n - 1) { // camino de luces hasta el siguiente barrio
-      const [p0, p1] = a % 2 ? [x1, x0] : [x0, x1];
-      li.innerHTML = `<svg width="${w}" height="164" aria-hidden="true"><path pathLength="100" d="M${p0} 164C${p0} 74 ${p1} 90 ${p1} 0" fill="none" stroke="${a < last ? '#ffe9a8' : '#7c86a6'}" stroke-width="${a < last ? 10 : 8}" stroke-linecap="round" stroke-dasharray="0 6.5"/></svg>`;
-    }
-    li.append(b); return li;
-  }));
-  document.querySelector('#stops .here')!.scrollIntoView({ block: 'center' });
-}
+let laid = '', area = 0, areas = 9, mapK = 1, mapKey = '', mapTop = 0, stood = -1, walk = 0, airRaf = 0, tileRaf = 0;
+const tiles = new Map<number, HTMLElement>();
 function firstPending() { const s = new Set(save.done); let i = 0; while (s.has(i)) i++; return i; }
-function home(show?: number) {
-  ticket++;
+const areaTop = (a: number) => MAP.TOP + (areas - 1 - a) * MAP.H; // sin escalar
+const spot = (level: number): [number, number] => { const a = Math.floor(level / AREA), [x, y] = mapNode(a, level % AREA); return [x * mapK, (areaTop(a) + y) * mapK]; };
+function tile(a: number, next: number, done: Set<number>) {
+  const top = a === areas - 1 ? MAP.TOP : 0, h = MAP.H + top + (a ? 0 : MAP.BOTTOM), d = document.createElement('div'), c = document.createElement('canvas');
+  d.className = 'tile'; d.style.top = (areaTop(a) - top) * mapK + 'px';
+  const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(MAP.W * mapK * r); c.width = w; c.height = Math.round(h * mapK * r); c.style.width = '100%'; c.style.height = h * mapK + 'px';
+  const g = c.getContext('2d')!; g.scale(w / MAP.W, w / MAP.W); g.translate(0, top); drawArea(g, a, { done: i => done.has(i), next, last: a === areas - 1 });
+  d.append(c, ...Array.from({ length: AREA }, (_, k) => {
+    const i = a * AREA + k, b = document.createElement('button'), [x, y] = mapNode(a, k), lit = done.has(i);
+    b.style.cssText = `left:${x * mapK}px;top:${(y + top + 2) * mapK}px;width:${Math.min(76, 72 * mapK)}px;height:${Math.min(76, 72 * mapK)}px`; b.dataset.level = String(i + 1);
+    b.disabled = i > next + 2 && !lit; // se pueden saltar dos niveles
+    b.setAttribute('aria-label', `Nivel ${i + 1}${lit ? ', completado' : i === next ? ', el siguiente' : b.disabled ? ', bloqueado' : ''}`); b.onclick = () => lit ? void card(i) : void open(i); return b;
+  }));
+  return d;
+}
+/** Pone los barrios que se ven; los cercanos, de uno en uno para no frenar el dedo. */
+function place(all = false) {
+  cancelAnimationFrame(tileRaf);
+  const sky = $('sky'), top = sky.scrollTop / mapK, h = sky.clientHeight / mapK, next = firstPending(), done = new Set(save.done), span = (a: number) => [areaTop(a) - (a === areas - 1 ? MAP.TOP : 0), areaTop(a) + MAP.H + (a ? 0 : MAP.BOTTOM)];
+  let more = false, one = all;
+  for (let a = 0; a < areas; a++) {
+    const [y0, y1] = span(a), seen = y1 > top && y0 < top + h, near = y1 > top - 450 && y0 < top + h + 450;
+    if (near && !tiles.has(a)) { if (seen || one) { const d = tile(a, next, done); tiles.set(a, d); $('world').append(d); one = all; } else more = true; }
+    else if (!near && tiles.has(a) && (y1 < top - 1100 || y0 > top + h + 1100)) { tiles.get(a)!.remove(); tiles.delete(a); }
+  }
+  if (more) tileRaf = requestAnimationFrame(() => { tileRaf = requestAnimationFrame(() => { if (!$('home').hidden) place(true); }); });
+  const mid = Math.min(areas - 1, Math.max(0, areas - 1 - Math.floor((top + h * .5 - MAP.TOP) / MAP.H)));
+  area = mid; if (worldAt(mid) !== world) wear(worldAt(mid));
+  const lit = save.done.filter(i => Math.floor(i / AREA) === mid).length;
+  $('areaName').textContent = worldName(mid); $('lead').textContent = `${lit} de ${AREA}`;
+  $('find').hidden = Math.abs(spot(next)[1] - (sky.scrollTop + sky.clientHeight * .5)) < sky.clientHeight * .75;
+}
+let placing = 0;
+$('sky').addEventListener('scroll', () => { mapTop = $('sky').scrollTop; if (!placing) placing = requestAnimationFrame(() => { placing = 0; if (!$('home').hidden) place(); }); }, { passive: true });
+const center = (level: number) => Math.max(0, spot(level)[1] - $('sky').clientHeight * .47);
+$('find').onclick = () => $('sky').scrollTo({ top: center(firstPending()), behavior: calm ? 'auto' : 'smooth' });
+function stand(x: number, y: number) { $('here').style.transform = `translate(${x - 65 * mapK}px,${y - 85 * mapK}px)`; }
+function marker(level: number) { const c = $<HTMLCanvasElement>('here'), g = fit(c, 130 * mapK, 130 * mapK); g.scale(mapK, mapK); drawMarker(g, worldAt(Math.floor(level / AREA)), String(level + 1)); }
+function home(keep = false) { // «keep»: volver a donde estabas mirando
+  ticket++; cancelAnimationFrame(walk);
   screen('home'); $('hello').hidden = true;
-  const n = save.done.length, next = firstPending(), today = save.daily === dayKey();
+  const sky = $('sky'), n = save.done.length, next = firstPending(), today = save.daily === dayKey(), last = Math.floor(next / AREA);
   const alive = save.daily && dayNum(dayKey()) - dayNum(save.daily) <= 2 ? save.streak : 0;
-  const last = Math.floor(next / AREA);
-  area = Math.min(last, show ?? last);
-  const lit = save.done.filter(i => Math.floor(i / AREA) === area).length;
-  $('lead').textContent = lit === AREA ? '¡Todo este barrio está encendido!' : lit ? `${lit} de ${AREA} casas encendidas.` : 'El barrio está a oscuras. Enciéndelo.';
-  wear(worldAt(area));
-  $('areaName').innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg><span>${worldName(area)}</span>`; $('areaName').setAttribute('aria-label', `${worldName(area)}. Abrir el mapa de barrios`);
-  $<HTMLButtonElement>('prevArea').disabled = area === 0; $('prevArea').onclick = () => home(area - 1);
-  $<HTMLButtonElement>('nextArea').disabled = area === last; $('nextArea').onclick = () => home(area + 1);
+  laid = sky.clientWidth + 'x' + sky.clientHeight; mapK = sky.clientWidth / MAP.W; areas = Math.ceil((last + 2) / WORLDS.length) * WORLDS.length;
+  const key = [save.done.length, next, mapK, areas].join();
+  if (key !== mapKey) { mapKey = key; tiles.forEach(t => t.remove()); tiles.clear(); $('world').style.height = (MAP.TOP + areas * MAP.H + MAP.BOTTOM) * mapK + 'px'; }
+  sky.scrollTop = keep && mapTop ? mapTop : center(next); mapTop = sky.scrollTop; place();
+  marker(next); stand(...spot(next));
+  if (stood >= 0 && next > stood && !keep && !calm) { // la luz avanza por el camino hasta el nivel nuevo
+    const from = Math.max(stood, next - 4), t = performance.now() + 250, each = 380;
+    const step = (now: number) => {
+      const v = Math.min(next - from, Math.max(0, now - t) / each), i = Math.min(next - 1, from + Math.floor(v)), f = v - (i - from), e = f * f * (3 - 2 * f), a = spot(i), b = spot(i + 1);
+      const bend = Math.abs(a[0] - b[0]) < 12 && a[1] - b[1] < 140 * mapK ? Math.sin(e * Math.PI) * 33 * mapK * (a[0] > sky.clientWidth / 2 ? 1 : -1) : 0;
+      stand(a[0] + (b[0] - a[0]) * e + bend, a[1] + (b[1] - a[1]) * e); if (v < next - from && !$('home').hidden) walk = requestAnimationFrame(step);
+    };
+    step(t);
+  }
+  stood = next;
   void getLevel(next);
   $('play').textContent = n ? `Seguir en el nivel ${next + 1}` : 'Empezar';
   $('play').onclick = () => open(next);
   $('daily').textContent = (today ? 'Reto de hoy completado' : 'Reto de hoy') + (alive ? ` · racha ${alive}` : '');
   $('daily').onclick = () => open(0, true);
-  $('houses').replaceChildren(...Array.from({ length: AREA }, (_, k) => {
-    const i = area * AREA + k, b = document.createElement('button'), lit = save.done.includes(i);
-    b.textContent = String(i + 1); b.className = lit ? 'lit' : i === next ? 'now' : '';
-    b.disabled = i > next + 2 && !lit; // se pueden saltar dos niveles
-    b.setAttribute('aria-label', `Nivel ${i + 1}${lit ? ', completado' : ''}`); b.onclick = () => open(i); return b;
-  }));
-  town();
+  air();
 }
+function air() { // nieve, hojas, burbujas… sobre los barrios que se ven
+  cancelAnimationFrame(airRaf); const c = $<HTMLCanvasElement>('air'), sky = $('sky'), w = sky.clientWidth, h = sky.clientHeight; if (!w || !h) return;
+  const r = Math.min(devicePixelRatio || 1, 1.5), g = c.getContext('2d')!; c.width = w * r; c.height = h * r; c.style.width = w + 'px'; c.style.height = h + 'px';
+  let was = 0, clean = true;
+  const step = (now: number) => {
+    if ($('home').hidden) return; if (!calm) airRaf = requestAnimationFrame(step); if (now - was < 30) return; was = now;
+    if (!clean) { g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, c.width, c.height); clean = true; }
+    for (const a of tiles.keys()) {
+      const t = worldAt(a), y = areaTop(a) * mapK - sky.scrollTop; if (!t.front || y > h || y + MAP.H * mapK < 0) continue;
+      g.setTransform(r * mapK, 0, 0, r * mapK, 0, y * r); g.save(); g.beginPath(); g.rect(0, 0, MAP.W, MAP.H - 50); g.clip(); scene.front(g, t, MAP.W, MAP.H - 50, calm ? 0 : now / 1000); g.restore(); clean = false;
+    }
+  };
+  step(performance.now());
+}
+async function card(i: number) { // ficha de un nivel superado
+  const t = worldAt(Math.floor(i / AREA)), mine = ticket, rows = await getLevel(i); if (mine !== ticket) return;
+  const best = Math.min(...save.runs.filter(r => r.won && r.level === String(i + 1)).map(r => r.seconds)), q = parse(rows);
+  $('fichaName').textContent = `Nivel ${i + 1}`; $('fichaInfo').textContent = `${worldName(Math.floor(i / AREA))} · ${Number.isFinite(best) ? `tu mejor tiempo: ${best} s` : 'completado'}`;
+  const z = Math.floor(190 / Math.max(q.w, q.h)), g = fit($<HTMLCanvasElement>('fichaBoard'), z * q.w, z * q.h);
+  q.cells.forEach((c, k) => {
+    const x = k % q.w * z, y = Math.floor(k / q.w) * z, m = c === '/' || c === '\\';
+    if (c === '.' || m) { g.fillStyle = m ? mix(t.page, t.tile, .5) : t.tile; box(g, x + 1, y + 1, z - 2, z - 2, z * .14); g.fill(); }
+    if (m) { g.strokeStyle = '#d8f3ff'; g.lineWidth = z * .12; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + z * .22, y + z * (c === '/' ? .78 : .22)); g.lineTo(x + z * .78, y + z * (c === '/' ? .22 : .78)); g.stroke(); }
+    else if (c !== '.') house(g, x, y, z, k * 7 + i, 1, c === '#' ? '' : c, '', t);
+  });
+  const d = $<HTMLDialogElement>('ficha'); $('again').onclick = () => { d.close(); void open(i); }; d.showModal();
+}
+$('ficha').addEventListener('click', e => { if (e.target === $('ficha')) $<HTMLDialogElement>('ficha').close(); });
 
 // --- Ajustes ---
 function lane() { // una calle del barrio actual: se enciende con el sonido
@@ -518,10 +535,9 @@ function settings() {
   $('version').textContent = 'Faroles __VERSION__'; lane();
 }
 $('gear').onclick = settings;
-$('areaName').onclick = map; $('unmap').onclick = () => home(area);
-$('leave').onclick = () => home(area);
+$('leave').onclick = () => home(true);
 $('mute').onclick = () => { save.mute = !save.mute; store(); settings(); note(523); };
-$('priv').onclick = $('note').onclick = $('hello').onclick = () => {
+$('priv').onclick = $('hello').onclick = () => {
   $('appPrivacy').hidden = !app; $('privacy').hidden = !save.adPrivacy; $('privacy').textContent = 'Privacidad de los anuncios';
   const d = $<HTMLDialogElement>('privacidad'); d.showModal(); d.scrollTop = 0;
 };

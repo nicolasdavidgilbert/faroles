@@ -1,5 +1,10 @@
 # Versiones de la app Android
 
+## 0.8.0
+- El mapa es ahora la pantalla principal: un camino continuo desde el casco antiguo hasta la Luna.
+- Cada nivel es una luz del camino y las casas se encienden a tu paso.
+- Toca un nivel superado para ver tu mejor tiempo y repetirlo.
+
 ## 0.7.0
 - Nueve barrios distintos: cada 20 niveles cambian el paisaje, las casas, los colores y los faroles.
 - Mapa de barrios para ver por dónde vas y volver a los anteriores.

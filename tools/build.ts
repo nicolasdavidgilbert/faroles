@@ -12,7 +12,7 @@ const names = [...read('engine.ts').matchAll(/^export (?:function|const) (\w+)/g
 const engine = `const Engine = (() => {${js('engine.ts')}\nreturn { ${names} };\n})();`;
 
 const game = read('game.html').replace('/*CSS*/', () => read('style.css')).replace('/*ENGINE*/', () => engine) // aparte: también lo carga el worker
-  .replace('/*JS*/', () => (`const { ${names} } = Engine;\n` + ['levels.ts', 'tutorial.ts', 'art.ts', 'ads.ts', 'avisos.ts', 'game.ts'].map(js).join('')).replaceAll('__VERSION__', version));
+  .replace('/*JS*/', () => (`const { ${names} } = Engine;\n` + ['levels.ts', 'tutorial.ts', 'art.ts', 'mapa.ts', 'ads.ts', 'avisos.ts', 'game.ts'].map(js).join('')).replaceAll('__VERSION__', version));
 const releases = JSON.parse(readFileSync(new URL('releases.json', root), 'utf8'));
 const push = existsSync(new URL('android/app/google-services.json', root)); // clave pública de Firebase, solo en este equipo
 const landing = read('landing.html').replace('/*CSS*/', () => read('site.css')).replace('/*JS*/', () => ['engine.ts', 'art.ts', 'landing.ts'].map(js).join(''));

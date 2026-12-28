@@ -24,7 +24,7 @@ Las skills de `.claude/skills` son de [gamedev-skills](https://github.com/gamede
 
 
 ## Barrios
-Cada 20 niveles cambia el mundo. Todo el dibujo está en `src/art.ts`: para añadir uno, crea otro `World` (cielo, casas, luz y colores) y ponlo en `WORLDS`. `test/barrios.test.ts` comprueba que se lea bien.
+Cada 20 niveles cambia el mundo. El dibujo está en `src/art.ts` y el mapa en `src/mapa.ts`: para añadir uno, crea otro `World` (cielo, casas, luz y colores) y ponlo en `WORLDS`. `test/barrios.test.ts` comprueba que se lea bien.
 
 ## Publicar una versión de la app
 

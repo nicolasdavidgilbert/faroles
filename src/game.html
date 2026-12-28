@@ -10,22 +10,18 @@
 </head>
 <body>
 <main id="home">
-  <header class="top"><h1>Faroles</h1><button id="gear" class="icon" aria-label="Ajustes"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-width="3.4" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="5.4" stroke-width="3.2"/></svg></button></header>
-  <aside id="news" class="news" role="status" hidden><p id="newsText"></p><div><a id="newsGo" class="big"></a><button id="newsNo" class="link">Ahora no</button></div></aside>
-  <p class="lead" id="lead"></p>
-  <div id="sky"><canvas id="town" role="img" aria-label="Tu barrio"></canvas></div>
-  <nav class="area"><button id="prevArea" class="icon" aria-label="Barrio anterior">‹</button><button id="areaName" class="place"></button><button id="nextArea" class="icon" aria-label="Barrio siguiente">›</button></nav>
-  <div id="houses" class="houses" aria-label="Niveles"></div>
-  <button id="play" class="big"></button>
-  <button id="daily" class="second"></button>
-  <button id="note" class="note">Guardamos tus partidas para mejorar el juego</button>
-</main>
-<main id="map" hidden>
-  <header class="top"><button id="unmap" class="icon" aria-label="Volver al barrio">‹</button><h2>Mapa de barrios</h2><span class="gap"></span></header>
-  <ol id="stops"></ol>
+  <div id="sky"><div id="world"><canvas id="here" aria-hidden="true"></canvas></div></div>
+  <canvas id="air" aria-hidden="true"></canvas>
+  <header class="top"><h1>Faroles</h1><p id="where"><b id="areaName"></b><span id="lead"></span></p><button id="gear" class="icon" aria-label="Ajustes"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="8.5" stroke-width="3.4" stroke-dasharray="3.34 3.34"/><circle cx="12" cy="12" r="5.4" stroke-width="3.2"/></svg></button></header>
+  <div id="panel">
+    <button id="find" class="icon" aria-label="Volver a mi nivel" hidden><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    <aside id="news" class="news" role="status" hidden><p id="newsText"></p><div><a id="newsGo" class="big"></a><button id="newsNo" class="link">Ahora no</button></div></aside>
+    <button id="play" class="big"></button>
+    <button id="daily" class="second"></button>
+  </div>
 </main>
 <main id="settings" hidden>
-  <header class="top"><button id="leave" class="icon" aria-label="Volver al barrio">‹</button><h2>Ajustes</h2><span class="gap"></span></header>
+  <header class="top"><button id="leave" class="icon" aria-label="Volver al mapa">‹</button><h2>Ajustes</h2><span class="gap"></span></header>
   <canvas id="lane" aria-hidden="true"></canvas>
   <div class="rows">
     <button id="mute" role="switch"><span><b>Sonido</b><span id="muteInfo"></span></span><i class="farol"></i></button>
@@ -38,7 +34,7 @@
   <p class="note" id="version"></p>
 </main>
 <main id="game" hidden>
-  <header class="top"><button id="back" class="icon" aria-label="Volver al barrio">‹</button><h2 id="title"></h2><span id="count"></span></header>
+  <header class="top"><button id="back" class="icon" aria-label="Volver al mapa">‹</button><h2 id="title"></h2><span id="count"></span></header>
   <p id="coach" class="coach" aria-live="polite"></p>
   <div class="stage"><canvas id="view" aria-hidden="true"></canvas><canvas id="board" tabindex="0" aria-label="Tablero. Flechas para moverte, espacio para cambiar la casilla."></canvas></div>
   <footer id="tools"><button id="undo">Deshacer</button><button id="reset">Reiniciar</button><button id="hint">Pista</button></footer>
@@ -47,6 +43,7 @@
   <button id="hello" class="note" hidden>Guardamos tus partidas para mejorar el juego</button>
   <footer id="done" hidden><div><strong id="doneTitle"></strong><span id="doneInfo"></span></div><button id="remind" class="link" hidden>Avísame del reto de mañana</button><button id="share" class="second">Compartir</button><button id="next" class="big">Siguiente</button></footer>
 </main>
+<dialog id="ficha" aria-labelledby="fichaName"><h2 id="fichaName"></h2><p id="fichaInfo"></p><canvas id="fichaBoard" aria-hidden="true"></canvas><button id="again" class="big">Jugar otra vez</button><form method="dialog"><button class="link">Cerrar</button></form></dialog>
 <dialog id="dlg"><h2>Tus partidas</h2><p id="dataNote"></p><pre id="stats"></pre><button id="copy" class="big">Copiar</button><form method="dialog"><button class="link">Cerrar</button></form></dialog>
 <dialog id="avisos"><h2>Avisos</h2>
   <label><input type="checkbox" id="aReto"><span><b>Reto diario</b>Un recordatorio al día, si aún no lo has hecho.</span></label>
