@@ -22,6 +22,10 @@ La app Android usa Capacitor y necesita JDK 21 y el SDK de Android: `npm run and
 
 Las skills de `.claude/skills` son de [gamedev-skills](https://github.com/gamedev-skills/awesome-gamedev-agent-skills), con licencia Apache 2.0.
 
+
+## Barrios
+Cada 20 niveles cambia el mundo. Todo el dibujo está en `src/art.ts`: para añadir uno, crea otro `World` (cielo, casas, luz y colores) y ponlo en `WORLDS`. `test/barrios.test.ts` comprueba que se lea bien.
+
 ## Publicar una versión de la app
 
 1. Sube `version` en `package.json` y añade su sección en `CHANGELOG.md`.

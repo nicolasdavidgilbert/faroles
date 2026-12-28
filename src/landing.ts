@@ -1,4 +1,4 @@
-import { box, fit, house, lantern, mix } from './art.ts';
+import { box, fit, house, lantern, mix, scene, WORLDS } from './art.ts';
 import { parse, status } from './engine.ts';
 
 export const DEMO = ['..#.', '#...', '...#', '.#..'];
@@ -72,6 +72,12 @@ try { // quien ya juega aquí vuelve directo a lo suyo
 
 function skyline() {
   const c = document.getElementById('town') as HTMLCanvasElement, w = document.documentElement.clientWidth, g = fit(c, w, 150), z = 72, n = Math.ceil(w / z) + 1;
-  for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) house(g, i * z - (row ? 0 : z / 2), row ? 150 - z * .92 : 150 - z * 1.6, z, i * 5 + row * 3 + 1, (i * 7 + row * 3) % 5 ? 1 : .1);
+  for (let row = 0; row < 2; row++) for (let i = 0; i < n; i++) house(g, i * z - (row ? 0 : z / 2), row ? 150 - z * .92 : 150 - z * 1.6, z, i * 5 + row * 3 + 1, (i * 7 + row * 3) % 5 ? 1 : .1, '', '', WORLDS[(i + row * 4) % WORLDS.length]);
 }
+const list = document.getElementById('worlds')!;
+list.replaceChildren(...WORLDS.map(t => {
+  const li = document.createElement('li'), c = document.createElement('canvas'), h = document.createElement('h3'), q = document.createElement('p');
+  c.setAttribute('aria-hidden', 'true'); h.textContent = t.name; h.style.color = t.accent; q.textContent = t.sub; li.style.background = t.page; li.append(c, h, q);
+  const g = fit(c, 390, 220); c.style.cssText = ''; scene(g, t, 390, 220, 4, 4); scene.front(g, t, 390, 220, 0); return li;
+}));
 skyline(); addEventListener('resize', skyline);

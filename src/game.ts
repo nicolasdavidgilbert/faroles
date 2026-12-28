@@ -3,14 +3,21 @@ import { armNotices, noticesAllowed, pickNews, PUSH, setPush, TIENDA } from './a
 import type { NoticePrefs } from './avisos.ts';
 import { daily, endless, FIXED, hint, parse, status } from './engine.ts';
 import type { Puzzle } from './engine.ts';
-import { fit, box, house, lantern, mix } from './art.ts';
+import { fit, box, house, lantern, mix, scene, skin, worldAt, worldName, WORLDS } from './art.ts';
+import type { World } from './art.ts';
 import { LEVELS } from './levels.ts';
 import { MIRROR, TUTORIAL } from './tutorial.ts';
 import type { Lesson } from './tutorial.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-const screen = (id: string) => { for (const x of ['home', 'settings', 'game']) $(x).hidden = x !== id; };
+const screen = (id: string) => { for (const x of ['home', 'map', 'settings', 'game']) $(x).hidden = x !== id; };
+let world: World = WORLDS[0];
+function wear(t: World) { // viste la interfaz con los colores del barrio
+  world = t; const e = document.documentElement.style;
+  for (const [k, v] of Object.entries(skin(t))) e.setProperty('--' + k, v);
+  document.querySelector('meta[name=theme-color]')!.setAttribute('content', t.page);
+}
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayNum = (k: string) => Math.round(Date.parse(k + 'T00:00:00Z') / 864e5);
 
@@ -52,7 +59,7 @@ if (app) {
   app.addListener('App', 'appUrlOpen', e => setTester(e.url));
   app.addListener('App', 'backButton', () => {
     const d = document.querySelector<HTMLDialogElement>('dialog[open]');
-    if (d) d.close(); else if (!$('game').hidden) $('back').click(); else if (!$('settings').hidden) home(area); else void app.nativePromise('App', 'minimizeApp');
+    if (d) d.close(); else if (!$('game').hidden) $('back').click(); else if (!$('settings').hidden || !$('map').hidden) home(area); else void app.nativePromise('App', 'minimizeApp');
   });
 }
 let sending = false, retry = 0 as unknown as ReturnType<typeof setTimeout>;
@@ -136,7 +143,7 @@ const nowStep = () => queue[lessonAt].steps[step];
 function teach(list: Lesson[], then: () => void) { ticket++; queue = list; after = then; lessonAt = 0; startLesson(); }
 function startLesson() {
   const l = queue[lessonAt];
-  inLesson = true; isDaily = false; step = 0; p = parse(l.rows);
+  inLesson = true; isDaily = false; step = 0; p = parse(l.rows); wear(WORLDS[0]);
   $('title').textContent = queue === MIRROR ? 'Algo nuevo' : 'Cómo se juega';
   begin2(MIRROR.includes(queue[lessonAt]) ? 'espejo' : `T${lessonAt + 1}`);
   if (l.lamps) { l.lamps.forEach(i => { s[i] = 1; }); update(-1); }
@@ -162,6 +169,7 @@ async function open(n: number, asDaily = false) {
   inLesson = false;
   level = n; isDaily = asDaily; todayKey = dayKey();
   p = parse(rows);
+  wear(worldAt(asDaily ? dayNum(todayKey) : Math.floor(n / AREA)));
   if (!asDaily) void getLevel(n + 1);
   $('title').textContent = asDaily ? 'Reto de hoy' : `Nivel ${n + 1}`;
   begin2(asDaily ? todayKey : String(n + 1));
@@ -178,7 +186,7 @@ function clear() {
   s = new Int8Array(n); past = []; won = false; wave = 0; focus = -1; cursor = -1;
   shown = new Float32Array(n); from = new Float32Array(n); goal = new Float32Array(n); begin = new Float32Array(n); popAt = new Float32Array(n);
   tipButton(); $('tools').hidden = inLesson; $('lessonbar').hidden = !inLesson; $('done').hidden = true; rings.clear();
-  coach(isDaily ? 'Un barrio nuevo cada día, igual para todos.' : COACH[level] || '');
+  coach(isDaily ? 'Un barrio nuevo cada día, igual para todos.' : COACH[level] || (!inLesson && level % AREA === 0 && world.light ? `En este barrio, los faroles ${world.light}.` : ''));
   update(-1); resize();
 }
 const coach = (t: string) => { $('coach').textContent = t; };
@@ -271,7 +279,8 @@ function win() {
     $('doneTitle').textContent = '¡Barrio encendido!';
     $('doneInfo').textContent = `${run.seconds} s${isDaily ? ` · racha ${save.streak}` : ''}`;
     $('share').hidden = !isDaily; $('remind').hidden = !(app && isDaily && !save.avisos.reto);
-    $('next').textContent = isDaily || lastOfArea() ? 'Ver mi barrio' : 'Siguiente';
+    if (!isDaily && areaDone()) $('doneTitle').textContent = `¡${worldName(Math.floor(level / AREA))}, completo!`;
+    $('next').textContent = isDaily ? 'Ver mi barrio' : areaDone() ? 'Ver el mapa' : lastOfArea() ? 'Ver mi barrio' : 'Siguiente'; resize();
   }, calm ? 100 : 750);
 }
 
@@ -279,22 +288,32 @@ function resize() {
   if ($('game').hidden || !p) return;
   const r = board.parentElement!.getBoundingClientRect();
   size = Math.floor(Math.min(r.width / p.w, r.height / p.h, 92));
+  const spare = Math.min(170, Math.floor(r.height - size * p.h - 10)); // el paisaje solo ocupa el alto que sobra
+  $('view').hidden = spare < 80; viewLit = -1;
+  if (spare >= 80) fit($<HTMLCanvasElement>('view'), Math.min(r.width, Math.max(size * p.w, 300)), spare);
   fit(board, size * p.w, size * p.h); draw();
+}
+let viewLit = -1;
+function drawView(lit: number) {
+  const c = $<HTMLCanvasElement>('view'); if (c.hidden || lit === viewLit) return;
+  viewLit = lit; const g = c.getContext('2d')!, r = c.width / 390; g.setTransform(r, 0, 0, r, 0, 0);
+  scene(g, world, 390, c.height / r, 5, lit); scene.front(g, world, 390, c.height / r, 0);
 }
 const draw = () => { if (!raf) raf = requestAnimationFrame(paint); };
 function paint(now: number) {
   raf = 0; if ($('game').hidden) return;
   const g = board.getContext('2d')!, z = size; let moving = false;
   g.clearRect(0, 0, z * p.w, z * p.h);
+  const lights = !won ? 0 : calm ? 5 : Math.min(5, Math.max(0, Math.floor((now - wave) / 130))); drawView(lights); if (won && lights < 5) moving = true;
   p.cells.forEach((c, i) => {
     const x = i % p.w * z, y = Math.floor(i / p.w) * z, pad = z * .035;
     if (c === '.') {
       const t = Math.min(1, Math.max(0, (now - begin[i]) / (calm ? 1 : 190)));
       shown[i] = from[i] + (goal[i] - from[i]) * (1 - (1 - t) ** 3); if (t < 1) moving = true;
-      g.fillStyle = mix('#223357', '#f2b04a', shown[i]);
+      g.fillStyle = mix(world.tile, world.lit, shown[i]);
       box(g, x + pad, y + pad, z - 2 * pad, z - 2 * pad, z * .12); g.fill();
     } else if (c === '/' || c === '\\') {
-      g.fillStyle = '#18253f'; box(g, x + pad, y + pad, z - 2 * pad, z - 2 * pad, z * .12); g.fill();
+      g.fillStyle = mix(world.page, world.tile, .45); box(g, x + pad, y + pad, z - 2 * pad, z - 2 * pad, z * .12); g.fill();
       const a = z * .2, b = z * .8, up = c === '/';
       for (const [col, w] of [['#5a7fa8', .17], ['#d8f3ff', .09]] as [string, number][]) {
         g.strokeStyle = col; g.lineWidth = z * w; g.lineCap = 'round';
@@ -308,19 +327,20 @@ function paint(now: number) {
     const reach = calm ? 99 : (now - popAt[i]) / 45;
     for (const full of p.rays[i]) {
       const hit = full.findIndex((j, k) => k > 0 && s[j] === 1), ray = hit > 0 ? full.slice(0, hit + 1) : full;
-      g.strokeStyle = hit > 0 ? '#c9301c' : '#fff3c466'; g.lineWidth = z * (hit > 0 ? .1 : .16);
       const part = ray.slice(0, Math.max(1, Math.ceil(reach) + 1)); if (part.length < ray.length) moving = true;
       if (part.length < 2) continue;
-      g.beginPath(); part.forEach((j, k) => g[k ? 'lineTo' : 'moveTo']((j % p.w + .5) * z, (Math.floor(j / p.w) + .5) * z)); g.stroke();
+      g.beginPath(); part.forEach((j, k) => g[k ? 'lineTo' : 'moveTo']((j % p.w + .5) * z, (Math.floor(j / p.w) + .5) * z));
+      g.strokeStyle = hit > 0 ? '#fff' : world.beam + '70'; g.lineWidth = z * .16; g.stroke();
+      if (hit > 0) { g.strokeStyle = '#c9301c'; g.lineWidth = z * .1; g.stroke(); }
     }
   }
   p.cells.forEach((c, i) => {
     const x = i % p.w * z, y = Math.floor(i / p.w) * z;
     if (s[i] === 1) {
       const t = calm ? 1 : Math.min(1, (now - popAt[i]) / 220); if (t < 1) moving = true;
-      const u = t - 1; lantern(g, x, y, z, 1 + 2.7 * u * u * u + 1.7 * u * u, st.conflicts.has(i));
+      const u = t - 1; lantern(g, x, y, z, 1 + 2.7 * u * u * u + 1.7 * u * u, st.conflicts.has(i), world);
     } else if (s[i] === 2) {
-      g.strokeStyle = shown[i] > .5 ? '#6b4310' : '#9fb0d0'; g.lineWidth = z * .06; g.lineCap = 'round';
+      g.strokeStyle = shown[i] > .5 ? mix(world.lit, '#000000', .62) : mix(world.tile, '#ffffff', .62); g.lineWidth = z * .06; g.lineCap = 'round';
       g.beginPath(); g.moveTo(x + z * .4, y + z * .4); g.lineTo(x + z * .6, y + z * .6); g.moveTo(x + z * .6, y + z * .4); g.lineTo(x + z * .4, y + z * .6); g.stroke();
     } else if (c === '#' || (c >= '0' && c <= '4')) {
       const k = p.clues.findIndex(q => q.cell === i), state = k < 0 ? '' : st.clues[k];
@@ -329,9 +349,9 @@ function paint(now: number) {
         const t = calm ? 1 : (now - wave - (x + y) / z * 55) / 320; if (t < 1) moving = true;
         const v = Math.min(1, Math.max(0, t)); glow = Math.max(glow, v); lift = Math.sin(v * Math.PI) * z * .14;
       }
-      house(g, x, y - lift, z, i * 7 + level, glow, k < 0 ? '' : c, state);
+      house(g, x, y - lift, z, i * 7 + level, glow, k < 0 ? '' : c, state, world);
     }
-    if (i === focus || i === cursor || rings.has(i)) { g.strokeStyle = '#fff'; g.lineWidth = z * .06; box(g, x + z * .06, y + z * .06, z * .88, z * .88, z * .12); g.stroke(); }
+    if (i === focus || i === cursor || rings.has(i)) { box(g, x + z * .06, y + z * .06, z * .88, z * .88, z * .12); g.strokeStyle = '#0c1222aa'; g.lineWidth = z * .1; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = z * .06; g.stroke(); }
   });
   if (moving) draw();
 }
@@ -383,12 +403,13 @@ $('hint').onclick = () => {
   }
   if (!won) { focus = h.cell; draw(); }
 };
+const areaDone = () => lastOfArea() && firstPending() > level;
 const lastOfArea = () => level % AREA === AREA - 1;
 const leave = () => { if (!won) run.seconds = Math.round(clock()); mark(); };
 $('back').onclick = () => { leave(); home(); };
 $('skip').onclick = () => { leave(); endLessons(); };
 $('how').onclick = () => teach([...TUTORIAL, ...MIRROR], () => { save.mir = true; store(); home(); });
-$('next').onclick = () => { if (inLesson) { if (lessonAt < queue.length - 1) { lessonAt++; startLesson(); } else endLessons(); } else if (isDaily) home(); else if (lastOfArea()) home(Math.floor(level / AREA)); else open(level + 1); };
+$('next').onclick = () => { if (inLesson) { if (lessonAt < queue.length - 1) { lessonAt++; startLesson(); } else endLessons(); } else if (isDaily) home(); else if (areaDone()) map(); else if (lastOfArea()) home(Math.floor(level / AREA)); else open(level + 1); };
 $('share').onclick = async () => {
   const rows = p.rows.map((r, y) => [...r].map((c, x) => c === '.' ? '🟨' : c === '/' || c === '\\' ? '🪞' : (x + y) % 2 ? '🏠' : '🏡').join('')).join('\n');
   const text = `Faroles ${todayKey}\n🏮 ${run.seconds} s · pistas: ${run.hints} · racha: ${save.streak}\n${rows}`;
@@ -398,22 +419,63 @@ document.addEventListener('visibilitychange', () => {
   if ($('game').hidden || won) return;
   if (document.hidden) { spent += performance.now() - t0; run.seconds = Math.round(spent / 1000); mark(); } else t0 = performance.now();
 });
-addEventListener('resize', () => { resize(); if (!$('settings').hidden) lane(); });
+addEventListener('resize', () => { resize(); if (!$('settings').hidden) lane(); if (!$('map').hidden) map(); });
 new ResizeObserver(() => { if (!$('home').hidden) town(); }).observe($('sky'));
 
 // --- Barrio ---
 const AREA = 20;
 let area = 0;
-function town() {
-  const c = $<HTMLCanvasElement>('town'), w = c.parentElement!.clientWidth, h = c.parentElement!.clientHeight, g = fit(c, w, h), n = AREA, z = w / 10; // ocupa el alto que sobra
-  const sky = Math.max(30, h - z * 2);
-  g.fillStyle = '#223357'; box(g, 0, h - 10, w, 10, 5); g.fill();
-  g.fillStyle = '#dce6ff'; for (let i = 0; i < 24; i++) { g.beginPath(); g.arc((i * 83) % w, (i * 37) % 60 / 60 * sky + 3, i % 3 ? .8 : 1.4, 0, 7); g.fill(); }
-  if (h > z * 2 + 42) { g.fillStyle = '#f6ecd8'; g.beginPath(); g.arc(w - 30, 26, 13, 0, 7); g.fill(); }
-  for (let i = 0; i < n; i++) { // la fila del fondo va primero
-    const k = (i + 10) % n, back = k >= 10, on = save.done.includes(area * AREA + k) ? 1 : 0;
-    house(g, k % 10 * z + (back ? -z * .1 : 0), h - 8 - z * (back ? 1.72 : .94), z * (back ? 1.1 : 1), k * 5 + 1 + area, on);
+let townRaf = 0;
+function town() { // 20 casas, una por nivel; cada cuatro encendidas aparece una luz en la calle
+  cancelAnimationFrame(townRaf);
+  const c = $<HTMLCanvasElement>('town'), w = c.parentElement!.clientWidth, h = c.parentElement!.clientHeight; if (!w || !h) return;
+  const g = fit(c, w, h), k = w / 390, H = h / k, z = 39, t = world, lit = save.done.filter(i => Math.floor(i / AREA) === area).length;
+  g.scale(k, k); scene(g, t, 390, H, 0, 0);
+  for (let i = 0; i < AREA; i++) { // la fila del fondo va primero
+    const j = (i + 10) % AREA, back = j >= 10;
+    house(g, j % 10 * z + (back ? -z * .1 : 0), H - 14 - z * (back ? 1.66 : .94), z * (back ? 1.1 : 1), j * 5 + 1, save.done.includes(area * AREA + j) ? 1 : 0, '', '', t);
   }
+  for (let i = 0; i < Math.floor(lit / 4); i++) { const x = (i * 2 + 1) * z; scene.glow(g, x, H - 18, 34, t.glow); lantern(g, x - 14, H - 32, 28, 1, false, t); }
+  if (!t.front) return;
+  if (calm) { scene.front(g, t, 390, H, 0); return; }
+  const base = document.createElement('canvas'); base.width = c.width; base.height = c.height; base.getContext('2d')!.drawImage(c, 0, 0);
+  let was = 0;
+  const step = (now: number) => {
+    if ($('home').hidden) return;
+    townRaf = requestAnimationFrame(step); if (now - was < 30) return; was = now; // unos 30 por segundo bastan
+    g.save(); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(base, 0, 0); g.restore(); scene.front(g, t, 390, H, now / 1000);
+  };
+  townRaf = requestAnimationFrame(step);
+}
+// --- Mapa ---
+const thumbs = new Map<string, HTMLCanvasElement>();
+function thumb(t: World, open: boolean) {
+  const key = t.id + open; let c = thumbs.get(key);
+  if (!c) {
+    c = document.createElement('canvas'); const g = fit(c, 124, 124), k = 124 / 230; g.scale(k, k);
+    scene(g, t, 230, 230, 2, 2); scene.front(g, t, 230, 230, 0);
+    if (!open) { g.fillStyle = '#0a0e1ea0'; g.fillRect(0, 0, 230, 230); } thumbs.set(key, c);
+  }
+  const copy = document.createElement('canvas'), g = fit(copy, 124, 124); g.setTransform(1, 0, 0, 1, 0, 0); g.drawImage(c, 0, 0); return copy;
+}
+function map() {
+  ticket++; screen('map');
+  const last = Math.floor(firstPending() / AREA), n = Math.ceil((last + 2) / WORLDS.length) * WORLDS.length, done = new Set(save.done), w = $('map').clientWidth, x0 = 84, x1 = w - 84;
+  area = last; wear(worldAt(last));
+  $('stops').replaceChildren(...Array.from({ length: n }, (_, a) => {
+    const t = worldAt(a), up = worldAt(a + 1), li = document.createElement('li'), b = document.createElement('button'), open = a <= last;
+    const lit = Array.from({ length: AREA }, (_, k) => done.has(a * AREA + k)).filter(Boolean).length;
+    li.style.background = `linear-gradient(to top, ${t.page}, ${a < n - 1 ? up.page : t.page})`; li.style.setProperty('--ring', open ? t.accent : '#66718f');
+    if (a === last) { li.className = 'here'; b.setAttribute('aria-current', 'step'); }
+    const say = !open ? `Niveles ${a * AREA + 1} a ${a * AREA + AREA}` : a === last ? `Estás aquí: ${lit} de ${AREA}` : `${lit} de ${AREA} encendidas`;
+    b.innerHTML = `<span><b>${worldName(a)}</b><span>${say}</span></span>`; b.prepend(thumb(t, open)); b.disabled = !open; b.onclick = () => home(a);
+    if (a < n - 1) { // camino de luces hasta el siguiente barrio
+      const [p0, p1] = a % 2 ? [x1, x0] : [x0, x1];
+      li.innerHTML = `<svg width="${w}" height="164" aria-hidden="true"><path pathLength="100" d="M${p0} 164C${p0} 74 ${p1} 90 ${p1} 0" fill="none" stroke="${a < last ? '#ffe9a8' : '#7c86a6'}" stroke-width="${a < last ? 10 : 8}" stroke-linecap="round" stroke-dasharray="0 6.5"/></svg>`;
+    }
+    li.append(b); return li;
+  }));
+  document.querySelector('#stops .here')!.scrollIntoView({ block: 'center' });
 }
 function firstPending() { const s = new Set(save.done); let i = 0; while (s.has(i)) i++; return i; }
 function home(show?: number) {
@@ -425,7 +487,8 @@ function home(show?: number) {
   area = Math.min(last, show ?? last);
   const lit = save.done.filter(i => Math.floor(i / AREA) === area).length;
   $('lead').textContent = lit === AREA ? '¡Todo este barrio está encendido!' : lit ? `${lit} de ${AREA} casas encendidas.` : 'El barrio está a oscuras. Enciéndelo.';
-  $('areaName').textContent = `Barrio ${area + 1}`;
+  wear(worldAt(area));
+  $('areaName').innerHTML = `<svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M3 6.5 9 4l6 2.5L21 4v13.5L15 20l-6-2.5L3 20zM9 4v13.5M15 6.5V20"/></svg><span>${worldName(area)}</span>`; $('areaName').setAttribute('aria-label', `${worldName(area)}. Abrir el mapa de barrios`);
   $<HTMLButtonElement>('prevArea').disabled = area === 0; $('prevArea').onclick = () => home(area - 1);
   $<HTMLButtonElement>('nextArea').disabled = area === last; $('nextArea').onclick = () => home(area + 1);
   void getLevel(next);
@@ -443,18 +506,9 @@ function home(show?: number) {
 }
 
 // --- Ajustes ---
-function lane() { // una calle con faroles: se enciende con el sonido
-  const c = $<HTMLCanvasElement>('lane'), w = c.parentElement!.clientWidth - 36, h = 92, g = fit(c, w, h), z = 58, n = Math.floor(w / z), x0 = (w - n * z) / 2, on = save.mute ? 0 : 1;
-  g.fillStyle = '#223357'; box(g, 0, h - 10, w, 10, 5); g.fill();
-  for (let i = 0; i < n; i++) {
-    const x = x0 + i * z;
-    if (i % 2 === 0) { house(g, x, h - 8 - z * .94, z, i + 1, on); continue; }
-    if (on) { const r = g.createRadialGradient(x + z / 2, h - 44, 2, x + z / 2, h - 44, 40); r.addColorStop(0, '#ffc75a88'); r.addColorStop(1, '#ffc75a00'); g.fillStyle = r; g.fillRect(x - 12, 0, z + 24, h - 10); }
-    g.fillStyle = on ? '#ffc75a' : '#56678a'; g.strokeStyle = g.fillStyle; g.lineWidth = 3; g.lineCap = 'round';
-    g.beginPath(); g.moveTo(x + z / 2, h - 34); g.lineTo(x + z / 2, h - 11); g.stroke();
-    g.beginPath(); g.moveTo(x + z / 2 - 13, h - 54); g.lineTo(x + z / 2, h - 66); g.lineTo(x + z / 2 + 13, h - 54); g.closePath(); g.fill();
-    g.fillStyle = on ? '#fff3c4' : '#18253f'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + z / 2 - 10, h - 54); g.lineTo(x + z / 2 + 10, h - 54); g.lineTo(x + z / 2 + 6, h - 35); g.lineTo(x + z / 2 - 6, h - 35); g.closePath(); g.fill(); g.stroke();
-  }
+function lane() { // una calle del barrio actual: se enciende con el sonido
+  const c = $<HTMLCanvasElement>('lane'), w = c.parentElement!.clientWidth - 36, g = fit(c, w, 112), k = w / 390;
+  g.scale(k, k); scene(g, world, 390, 112 / k, 5, save.mute ? 0 : 5);
 }
 function settings() {
   ticket++; screen('settings');
@@ -464,6 +518,7 @@ function settings() {
   $('version').textContent = 'Faroles __VERSION__'; lane();
 }
 $('gear').onclick = settings;
+$('areaName').onclick = map; $('unmap').onclick = () => home(area);
 $('leave').onclick = () => home(area);
 $('mute').onclick = () => { save.mute = !save.mute; store(); settings(); note(523); };
 $('priv').onclick = $('note').onclick = $('hello').onclick = () => {

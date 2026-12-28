@@ -14,11 +14,15 @@
   <aside id="news" class="news" role="status" hidden><p id="newsText"></p><div><a id="newsGo" class="big"></a><button id="newsNo" class="link">Ahora no</button></div></aside>
   <p class="lead" id="lead"></p>
   <div id="sky"><canvas id="town" role="img" aria-label="Tu barrio"></canvas></div>
-  <nav class="area"><button id="prevArea" class="icon" aria-label="Barrio anterior">‹</button><h2 id="areaName"></h2><button id="nextArea" class="icon" aria-label="Barrio siguiente">›</button></nav>
+  <nav class="area"><button id="prevArea" class="icon" aria-label="Barrio anterior">‹</button><button id="areaName" class="place"></button><button id="nextArea" class="icon" aria-label="Barrio siguiente">›</button></nav>
   <div id="houses" class="houses" aria-label="Niveles"></div>
   <button id="play" class="big"></button>
   <button id="daily" class="second"></button>
   <button id="note" class="note">Guardamos tus partidas para mejorar el juego</button>
+</main>
+<main id="map" hidden>
+  <header class="top"><button id="unmap" class="icon" aria-label="Volver al barrio">‹</button><h2>Mapa de barrios</h2><span class="gap"></span></header>
+  <ol id="stops"></ol>
 </main>
 <main id="settings" hidden>
   <header class="top"><button id="leave" class="icon" aria-label="Volver al barrio">‹</button><h2>Ajustes</h2><span class="gap"></span></header>
@@ -36,7 +40,7 @@
 <main id="game" hidden>
   <header class="top"><button id="back" class="icon" aria-label="Volver al barrio">‹</button><h2 id="title"></h2><span id="count"></span></header>
   <p id="coach" class="coach" aria-live="polite"></p>
-  <div class="stage"><canvas id="board" tabindex="0" aria-label="Tablero. Flechas para moverte, espacio para cambiar la casilla."></canvas></div>
+  <div class="stage"><canvas id="view" aria-hidden="true"></canvas><canvas id="board" tabindex="0" aria-label="Tablero. Flechas para moverte, espacio para cambiar la casilla."></canvas></div>
   <footer id="tools"><button id="undo">Deshacer</button><button id="reset">Reiniciar</button><button id="hint">Pista</button></footer>
   <!--WEB--><nav class="web" id="more" hidden><a href="/android">Consigue más pistas en la app</a></nav><!--/WEB-->
   <footer id="lessonbar" hidden><button id="skip" class="link">Saltar tutorial</button></footer>

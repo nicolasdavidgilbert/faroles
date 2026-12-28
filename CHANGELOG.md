@@ -1,5 +1,11 @@
 # Versiones de la app Android
 
+## 0.7.0
+- Nueve barrios distintos: cada 20 niveles cambian el paisaje, las casas, los colores y los faroles.
+- Mapa de barrios para ver por dónde vas y volver a los anteriores.
+- Al resolver un nivel se enciende también su paisaje.
+- El reto diario visita un barrio diferente cada día.
+
 ## 0.6.1
 - La portada cabe en una pantalla, sin desplazarse.
 - La primera vez, el juego empieza directamente por «Cómo se juega».

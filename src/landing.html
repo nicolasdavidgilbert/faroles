@@ -5,10 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#101c33">
 <title>Faroles, un juego de lógica para encender el barrio</title>
-<meta name="description" content="Coloca faroles, ilumina cada calle y evita que se alumbren entre sí. Gratis en el navegador y en Android.">
+<meta name="description" content="Coloca faroles, ilumina cada calle y recorre nueve barrios distintos, de la nieve a la Luna. Gratis en el navegador y en Android.">
 <meta property="og:title" content="Faroles">
-<meta property="og:description" content="Un juego de lógica para encender el barrio, farol a farol.">
-<meta property="og:image" content="https://faroles.nicogilbert.es/portada.png">
+<meta property="og:description" content="Un juego de lógica para encender nueve barrios, farol a farol.">
+<meta property="og:image" content="https://faroles.nicogilbert.es/portada.png?v=2">
 <link rel="icon" href="/icono.svg">
 <style>/*CSS*/</style>
 </head>
@@ -28,6 +28,11 @@
     <div class="rule"><canvas data-rows="...../.#.#./....." data-lamps="2" role="img" aria-label="Un farol ilumina su fila y su columna hasta chocar con una casa"></canvas><div><h3>La luz va en línea recta</h3><p>Cada farol alumbra en las cuatro direcciones hasta que una casa le tapa el paso.</p></div></div>
     <div class="rule"><canvas data-rows="..../#..#" data-lamps="0,3" role="img" aria-label="Dos faroles en la misma calle, unidos por una línea roja"></canvas><div><h3>Dos faroles no pueden verse</h3><p>Si se alumbran entre sí, uno sobra. El juego te lo marca en rojo al momento.</p></div></div>
     <div class="rule"><canvas data-rows=".../.2./..." data-lamps="1,3" role="img" aria-label="Una casa con el número 2 y dos faroles a su lado"></canvas><div><h3>El número manda</h3><p>Una casa con un 2 quiere dos faroles pegados a ella. Ni uno más ni uno menos.</p></div></div>
+  </section>
+  <section class="worlds">
+    <h2>Cada 20 niveles, un barrio nuevo</h2>
+    <p>Cambian el paisaje, las casas y hasta los faroles: en otoño son calabazas y bajo el mar, medusas. Un mapa te enseña por dónde vas.</p>
+    <ol id="worlds"></ol>
   </section>
   <section class="more">
     <h2>Siempre queda otra calle</h2>

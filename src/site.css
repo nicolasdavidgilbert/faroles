@@ -28,6 +28,13 @@ a:focus-visible,canvas:focus-visible{outline:3px solid #fff;outline-offset:3px}
 .rule{display:grid;grid-template-columns:260px 1fr;gap:36px;align-items:center}
 .rule canvas{justify-self:center}
 .rule p{color:var(--soft);max-width:34em;margin-top:6px}
+.worlds{display:grid;gap:16px;padding-block:0 88px}
+.worlds>p{color:var(--soft);max-width:36em}
+#worlds{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(3,1fr);gap:20px}
+#worlds li{border-radius:18px;overflow:hidden;padding-bottom:16px}
+#worlds canvas{display:block;width:100%;height:auto;aspect-ratio:390/220}
+#worlds h3{padding:12px 18px 0}
+#worlds p{padding:0 18px;color:#dfe6f5;font-size:16px;line-height:1.4}
 .more{display:grid;gap:18px;justify-items:start;padding-block:0 56px}
 .more p{max-width:36em;color:var(--soft)}
 .more .big{margin-top:10px}
@@ -45,6 +52,7 @@ details{color:var(--soft);font-size:15px}
 summary{min-height:44px;display:flex;align-items:center;cursor:pointer;text-decoration:underline}
 code{overflow-wrap:anywhere;font-size:14px}
 @media(max-width:800px){
+  #worlds{grid-template-columns:repeat(2,1fr);gap:12px}#worlds h3{font-size:18px;padding:10px 12px 0}#worlds p{font-size:14px;padding:0 12px}
   .hero{grid-template-columns:1fr;gap:36px;padding-block:16px 64px}
   .rule{grid-template-columns:1fr;gap:18px}.rule canvas{justify-self:start}
   .bar nav{gap:14px}.actions a{flex:1 1 100%}
