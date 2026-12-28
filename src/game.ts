@@ -18,11 +18,13 @@ const app = bridge?.isNativePlatform() ? bridge : null;
 
 // --- Guardado local ---
 type Run = { id: string; conflicts: number; resets: number; level: string; start: string; seconds: number; taps: number; undos: number; hints: number; won: boolean };
-type Save = { done: number[]; daily: string; streak: number; mute: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean };
-const save: Save = { done: [], daily: '', streak: 0, mute: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false };
+type Save = { done: number[]; daily: string; streak: number; mute: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean };
+const save: Save = { done: [], daily: '', streak: 0, mute: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false };
 try { Object.assign(save, JSON.parse(localStorage.getItem('faroles') || '{}')); } catch { /* sin guardado previo */ }
 if (save.done.length) save.tut = true; // quien ya jugaba no repite el tutorial
 if (save.done.some(i => i >= 12)) save.mir = true;
+// Hasta la 0.5.0 el servidor podía rechazar tandas enteras: se reenvía una vez todo lo guardado. Repetir no duplica.
+if (!save.resent) { save.pending = save.runs.map(r => r.id); save.resent = true; }
 const store = () => { try { localStorage.setItem('faroles', JSON.stringify(save)); } catch { /* modo privado */ } };
 
 // --- Envío de datos: lo local es solo una cola por si no hay conexión ---
@@ -133,7 +135,7 @@ function startLesson() {
   const l = queue[lessonAt];
   inLesson = true; isDaily = false; step = 0; p = parse(l.rows);
   $('title').textContent = queue === MIRROR ? 'Algo nuevo' : 'Cómo se juega';
-  begin2(queue === MIRROR ? 'espejo' : `T${lessonAt + 1}`);
+  begin2(MIRROR.includes(queue[lessonAt]) ? 'espejo' : `T${lessonAt + 1}`);
   if (l.lamps) { l.lamps.forEach(i => { s[i] = 1; }); update(-1); }
   showStep();
 }

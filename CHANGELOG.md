@@ -1,5 +1,8 @@
 # Versiones de la app Android
 
+## 0.5.1
+- Arreglado el envío de partidas: las que no llegaron se reenvían solas al abrir el juego con internet.
+
 ## 0.5.0
 - Cada dispositivo empieza con 3 pistas.
 - Al gastarlas, puedes ver un vídeo para conseguir otra (de momento, vídeos de prueba).
