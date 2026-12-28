@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.8.0",
+    "date": "2026-12-28T21:26:48Z",
+    "notes": [
+      "El mapa es ahora la pantalla principal: un camino continuo desde el casco antiguo hasta la Luna.",
+      "Cada nivel es una luz del camino y las casas se encienden a tu paso.",
+      "Toca un nivel superado para ver tu mejor tiempo y repetirlo."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.8.0/faroles-0.8.0.apk",
+    "size": 9251545,
+    "sha256": "e130f20f2413d8c04616d74e69fc1a6c5aeb3a8a86a809da8d9ee601e78895bd"
+  },
+  {
     "version": "0.7.0",
     "date": "2026-12-28T20:51:15Z",
     "notes": [
