@@ -10,6 +10,7 @@ import type { Lesson } from './tutorial.ts';
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const screen = (id: string) => { for (const x of ['home', 'settings', 'game']) $(x).hidden = x !== id; };
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayNum = (k: string) => Math.round(Date.parse(k + 'T00:00:00Z') / 864e5);
 
@@ -43,7 +44,7 @@ function setTester(url: string) { // enlace por persona: ?de=Ana
   try { who = new URL(url).searchParams.get('de')?.trim(); } catch { /* enlace raro */ }
   if (who && /^[\p{L}\p{N} _-]{1,24}$/u.test(who)) save.tester = who;
   store();
-  $('note').textContent = `Versión de prueba: guardamos niveles, tiempos, toques y pistas para mejorar el juego${save.tester ? `, con el nombre «${save.tester}»` : ''}.${app ? ' Si eliges ver un vídeo por una pista, Google recibe datos del dispositivo para mostrarlo.' : ''}`;
+  $('who').textContent = save.tester ? `, y con el nombre «${save.tester}» de tu enlace` : '';
 }
 setTester(location.href);
 if (app) {
@@ -51,7 +52,7 @@ if (app) {
   app.addListener('App', 'appUrlOpen', e => setTester(e.url));
   app.addListener('App', 'backButton', () => {
     const d = document.querySelector<HTMLDialogElement>('dialog[open]');
-    if (d) d.close(); else if (!$('game').hidden) $('back').click(); else void app.nativePromise('App', 'minimizeApp');
+    if (d) d.close(); else if (!$('game').hidden) $('back').click(); else if (!$('settings').hidden) home(area); else void app.nativePromise('App', 'minimizeApp');
   });
 }
 let sending = false, retry = 0 as unknown as ReturnType<typeof setTimeout>;
@@ -166,7 +167,7 @@ async function open(n: number, asDaily = false) {
   begin2(asDaily ? todayKey : String(n + 1));
 }
 function begin2(label: string) {
-  $('home').hidden = true; $('game').hidden = false;
+  screen('game');
   run = { id: uuid(), conflicts: 0, resets: 0, level: label, start: new Date().toISOString(), seconds: 0, taps: 0, undos: 0, hints: 0, won: false };
   save.runs.push(run); if (save.runs.length > 300) save.runs.shift();
   spent = 0; t0 = performance.now();
@@ -397,16 +398,18 @@ document.addEventListener('visibilitychange', () => {
   if ($('game').hidden || won) return;
   if (document.hidden) { spent += performance.now() - t0; run.seconds = Math.round(spent / 1000); mark(); } else t0 = performance.now();
 });
-addEventListener('resize', () => { resize(); if (!$('home').hidden) town(); });
+addEventListener('resize', () => { resize(); if (!$('settings').hidden) lane(); });
+new ResizeObserver(() => { if (!$('home').hidden) town(); }).observe($('sky'));
 
 // --- Barrio ---
 const AREA = 20;
 let area = 0;
 function town() {
-  const c = $<HTMLCanvasElement>('town'), w = c.parentElement!.clientWidth - 36, h = 150, g = fit(c, w, h), n = AREA, z = w / 10;
+  const c = $<HTMLCanvasElement>('town'), w = c.parentElement!.clientWidth, h = c.parentElement!.clientHeight, g = fit(c, w, h), n = AREA, z = w / 10; // ocupa el alto que sobra
+  const sky = Math.max(30, h - z * 2);
   g.fillStyle = '#223357'; box(g, 0, h - 10, w, 10, 5); g.fill();
-  g.fillStyle = '#dce6ff'; for (let i = 0; i < 24; i++) { g.beginPath(); g.arc((i * 83) % w, (i * 37) % 60, i % 3 ? .8 : 1.4, 0, 7); g.fill(); }
-  g.fillStyle = '#f6ecd8'; g.beginPath(); g.arc(w - 30, 26, 13, 0, 7); g.fill();
+  g.fillStyle = '#dce6ff'; for (let i = 0; i < 24; i++) { g.beginPath(); g.arc((i * 83) % w, (i * 37) % 60 / 60 * sky + 3, i % 3 ? .8 : 1.4, 0, 7); g.fill(); }
+  if (h > z * 2 + 42) { g.fillStyle = '#f6ecd8'; g.beginPath(); g.arc(w - 30, 26, 13, 0, 7); g.fill(); }
   for (let i = 0; i < n; i++) { // la fila del fondo va primero
     const k = (i + 10) % n, back = k >= 10, on = save.done.includes(area * AREA + k) ? 1 : 0;
     house(g, k % 10 * z + (back ? -z * .1 : 0), h - 8 - z * (back ? 1.72 : .94), z * (back ? 1.1 : 1), k * 5 + 1 + area, on);
@@ -415,14 +418,13 @@ function town() {
 function firstPending() { const s = new Set(save.done); let i = 0; while (s.has(i)) i++; return i; }
 function home(show?: number) {
   ticket++;
-  $('game').hidden = true; $('home').hidden = false;
-  $('privacy').hidden = !(app && save.adPrivacy); $('privacy').textContent = 'Privacidad de los anuncios';
+  screen('home');
   const n = save.done.length, next = firstPending(), today = save.daily === dayKey();
   const alive = save.daily && dayNum(dayKey()) - dayNum(save.daily) <= 2 ? save.streak : 0;
   const last = Math.floor(next / AREA);
   area = Math.min(last, show ?? last);
   const lit = save.done.filter(i => Math.floor(i / AREA) === area).length;
-  $('lead').textContent = lit === AREA ? '¡Todo este barrio está encendido!' : lit ? `${lit} de ${AREA} casas encendidas.` : 'El barrio está a oscuras. Enciéndelo casa por casa.';
+  $('lead').textContent = lit === AREA ? '¡Todo este barrio está encendido!' : lit ? `${lit} de ${AREA} casas encendidas.` : 'El barrio está a oscuras. Enciéndelo.';
   $('areaName').textContent = `Barrio ${area + 1}`;
   $<HTMLButtonElement>('prevArea').disabled = area === 0; $('prevArea').onclick = () => home(area - 1);
   $<HTMLButtonElement>('nextArea').disabled = area === last; $('nextArea').onclick = () => home(area + 1);
@@ -431,7 +433,6 @@ function home(show?: number) {
   $('play').onclick = () => open(next);
   $('daily').textContent = (today ? 'Reto de hoy completado' : 'Reto de hoy') + (alive ? ` · racha ${alive}` : '');
   $('daily').onclick = () => open(0, true);
-  $('mute').textContent = save.mute ? '🔇' : '🔊'; $('mute').setAttribute('aria-pressed', String(save.mute));
   $('houses').replaceChildren(...Array.from({ length: AREA }, (_, k) => {
     const i = area * AREA + k, b = document.createElement('button'), lit = save.done.includes(i);
     b.textContent = String(i + 1); b.className = lit ? 'lit' : i === next ? 'now' : '';
@@ -440,7 +441,35 @@ function home(show?: number) {
   }));
   town();
 }
-$('mute').onclick = () => { save.mute = !save.mute; store(); home(area); };
+
+// --- Ajustes ---
+function lane() { // una calle con faroles: se enciende con el sonido
+  const c = $<HTMLCanvasElement>('lane'), w = c.parentElement!.clientWidth - 36, h = 92, g = fit(c, w, h), z = 58, n = Math.floor(w / z), x0 = (w - n * z) / 2, on = save.mute ? 0 : 1;
+  g.fillStyle = '#223357'; box(g, 0, h - 10, w, 10, 5); g.fill();
+  for (let i = 0; i < n; i++) {
+    const x = x0 + i * z;
+    if (i % 2 === 0) { house(g, x, h - 8 - z * .94, z, i + 1, on); continue; }
+    if (on) { const r = g.createRadialGradient(x + z / 2, h - 44, 2, x + z / 2, h - 44, 40); r.addColorStop(0, '#ffc75a88'); r.addColorStop(1, '#ffc75a00'); g.fillStyle = r; g.fillRect(x - 12, 0, z + 24, h - 10); }
+    g.fillStyle = on ? '#ffc75a' : '#56678a'; g.strokeStyle = g.fillStyle; g.lineWidth = 3; g.lineCap = 'round';
+    g.beginPath(); g.moveTo(x + z / 2, h - 34); g.lineTo(x + z / 2, h - 11); g.stroke();
+    g.beginPath(); g.moveTo(x + z / 2 - 13, h - 54); g.lineTo(x + z / 2, h - 66); g.lineTo(x + z / 2 + 13, h - 54); g.closePath(); g.fill();
+    g.fillStyle = on ? '#fff3c4' : '#18253f'; g.lineWidth = 2; g.beginPath(); g.moveTo(x + z / 2 - 10, h - 54); g.lineTo(x + z / 2 + 10, h - 54); g.lineTo(x + z / 2 + 6, h - 35); g.lineTo(x + z / 2 - 6, h - 35); g.closePath(); g.fill(); g.stroke();
+  }
+}
+function settings() {
+  ticket++; screen('settings');
+  $('mute').setAttribute('aria-checked', String(!save.mute)); $('muteInfo').textContent = save.mute ? 'Apagado, también la vibración.' : 'Encendido, con vibración.';
+  const a = save.avisos, on = [a.reto && `reto a las ${a.hora}:00`, a.barrio && 'volver al barrio', a.push && 'novedades'].filter(Boolean).join(', ');
+  $('alertsInfo').textContent = on ? on[0].toUpperCase() + on.slice(1) + '.' : 'Apagados.';
+  $('version').textContent = 'Faroles __VERSION__'; lane();
+}
+$('gear').onclick = settings;
+$('leave').onclick = () => home(area);
+$('mute').onclick = () => { save.mute = !save.mute; store(); settings(); note(523); };
+$('priv').onclick = $('note').onclick = () => {
+  $('appPrivacy').hidden = !app; $('privacy').hidden = !save.adPrivacy; $('privacy').textContent = 'Privacidad de los anuncios';
+  const d = $<HTMLDialogElement>('privacidad'); d.showModal(); d.scrollTop = 0;
+};
 $('data').onclick = () => {
   $('dataNote').textContent = save.pending.length ? 'Hay partidas pendientes de enviar. Se enviarán cuando haya conexión.' : 'Todo enviado.';
   const head = 'nivel | seg | toques | deshacer | pistas | ganado';
@@ -452,11 +481,24 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('s
 // --- Avisos ---
 const doneToday = () => save.daily === dayKey();
 const rearm = () => { if (app) void armNotices(app, save.avisos, doneToday); };
+let pushDone = (_ok: boolean) => {};
+function registerPush(): Promise<boolean> { // activada de verdad solo cuando Google entrega el código
+  return new Promise(done => {
+    const t = setTimeout(() => pushDone(false), 20_000);
+    pushDone = ok => { clearTimeout(t); pushDone = () => {}; done(ok); };
+    void setPush(app!, true).then(ok => { if (!ok) pushDone(false); });
+  });
+}
 async function setNotice(change: Partial<NoticePrefs>): Promise<boolean> {
   if (!app) return false;
   const on = Object.values(change).includes(true);
   if (on && !await noticesAllowed(app, true)) { showNotices('Android tiene bloqueados los avisos de Faroles. Puedes permitirlos en Ajustes → Aplicaciones → Faroles → Notificaciones.'); return false; }
-  if (change.push !== undefined) change = { push: await setPush(app, change.push) };
+  if (change.push !== undefined) {
+    if (change.push) { $('aNote').textContent = 'Conectando…'; $<HTMLInputElement>('aPush').disabled = true; }
+    const ok = change.push && await registerPush(); $<HTMLInputElement>('aPush').disabled = false;
+    if (change.push && !ok) { void setPush(app, false); showNotices('No se pudo activar «Novedades». Comprueba la conexión y vuelve a intentarlo.'); return false; }
+    if (!change.push) await setPush(app, false);
+  }
   Object.assign(save.avisos, change); store(); rearm(); showNotices(); return true;
 }
 function showNotices(note = '') {
@@ -467,11 +509,12 @@ function showNotices(note = '') {
 }
 $('alerts').hidden = !app;
 $('alerts').onclick = () => { showNotices(); $<HTMLDialogElement>('avisos').showModal(); };
+$('avisos').addEventListener('close', () => { if (!$('settings').hidden) settings(); });
 $('aReto').onchange = () => void setNotice({ reto: $<HTMLInputElement>('aReto').checked });
 $('aBarrio').onchange = () => void setNotice({ barrio: $<HTMLInputElement>('aBarrio').checked });
 $('aPush').onchange = () => void setNotice({ push: $<HTMLInputElement>('aPush').checked });
 $('aHora').onchange = () => { save.avisos.hora = Number($<HTMLSelectElement>('aHora').value); store(); rearm(); };
-$('remind').onclick = async () => { const ok = await setNotice({ reto: true }); $('remind').hidden = true; coach(ok ? `Te avisaré sobre las ${save.avisos.hora}:00. Puedes cambiarlo en «Avisos».` : 'Los avisos están bloqueados en los ajustes de Android.'); resize(); };
+$('remind').onclick = async () => { const ok = await setNotice({ reto: true }); $('remind').hidden = true; coach(ok ? `Te avisaré sobre las ${save.avisos.hora}:00. Puedes cambiarlo en Ajustes.` : 'Los avisos están bloqueados en los ajustes de Android.'); resize(); };
 
 function showNews(n: { id: string; text: string; button: string; link: string }) {
   $('newsText').textContent = n.text; $('news').hidden = false;
@@ -499,6 +542,8 @@ function follow(go: unknown) { // al tocar una notificación
 if (app) {
   app.addListener('LocalNotifications', 'localNotificationActionPerformed', e => follow(e?.notification?.extra?.go));
   if (PUSH) {
+    app.addListener('PushNotifications', 'registration', () => pushDone(true));
+    app.addListener('PushNotifications', 'registrationError', () => pushDone(false));
     app.addListener('PushNotifications', 'pushNotificationActionPerformed', e => follow(e?.notification?.data?.go));
     app.addListener('PushNotifications', 'pushNotificationReceived', e => { // con el juego abierto Android no la muestra
       const text = [e?.title, e?.body].filter(x => typeof x === 'string' && x).join('. ').slice(0, 300);

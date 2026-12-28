@@ -1,5 +1,10 @@
 # Versiones de la app Android
 
+## 0.6.1
+- La portada cabe en una pantalla, sin desplazarse.
+- Nueva pantalla de Ajustes: sonido, avisos, privacidad y cómo se juega.
+- «Novedades» avisa si no se ha podido activar.
+
 ## 0.6.0
 - Avisos opcionales: reto diario a la hora que elijas y un recordatorio si llevas tres días sin jugar.
 - El juego avisa al abrirse cuando hay una versión nueva.
