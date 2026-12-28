@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.6.1",
+    "date": "2026-12-28T20:27:09Z",
+    "notes": [
+      "La portada cabe en una pantalla, sin desplazarse.",
+      "La primera vez, el juego empieza directamente por «Cómo se juega».",
+      "Nueva pantalla de Ajustes: sonido, avisos, privacidad y cómo se juega.",
+      "«Novedades» avisa si no se ha podido activar."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.6.1/faroles-0.6.1.apk",
+    "size": 9236553,
+    "sha256": "800049ce49fa3c8f6f5cf2f21d778d22a9a484cd689b893d8482a45a6f8f510c"
+  },
+  {
     "version": "0.6.0",
     "date": "2026-12-28T20:01:00Z",
     "notes": [
