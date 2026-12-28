@@ -44,3 +44,17 @@ refresh();
 run('git', ['add', 'releases.json']);
 run('git', ['commit', '-m', `Publica Faroles ${version} en /android\n\nCo-Authored-By: Claude Opus 5.6 <noreply@anthropic.com>`]);
 run('git', ['push', 'origin', 'main']);
+
+// La web puede publicarse bien y aun así fallar el guardado de partidas: se comprueba en producción.
+const WEB = 'https://faroles.nicogilbert.es';
+let saved = 0;
+for (let i = 0; i < 45; i++) {
+  await new Promise(r => setTimeout(r, 4000));
+  try {
+    if (!(await (await fetch(WEB + '/android')).text()).includes(apk)) continue;
+    saved = (await fetch(WEB + '/api/runs', { method: 'POST', body: '{}' })).status; // 400: arranca y rechaza datos vacíos
+    break;
+  } catch { /* se reintenta */ }
+}
+if (saved !== 400) stop(`¡Atención! La versión está publicada, pero la API de partidas responde ${saved || 'nada'} en vez de 400.`);
+console.log('La API de partidas responde bien.');
