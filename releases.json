@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.5.1",
+    "date": "2026-12-28T19:08:41Z",
+    "notes": [
+      "Arreglado el envío de partidas: las que no llegaron se reenvían solas al abrir el juego con internet."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.5.1/faroles-0.5.1.apk",
+    "size": 8988220,
+    "sha256": "113e80867d98ecbb89f1d1d3a27c34176bd342d6845df7a5dba2edeba403b4e6"
+  },
+  {
     "version": "0.5.0",
     "date": "2026-12-27T13:20:13Z",
     "notes": [
