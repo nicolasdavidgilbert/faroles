@@ -418,7 +418,7 @@ function town() {
 function firstPending() { const s = new Set(save.done); let i = 0; while (s.has(i)) i++; return i; }
 function home(show?: number) {
   ticket++;
-  screen('home');
+  screen('home'); $('hello').hidden = true;
   const n = save.done.length, next = firstPending(), today = save.daily === dayKey();
   const alive = save.daily && dayNum(dayKey()) - dayNum(save.daily) <= 2 ? save.streak : 0;
   const last = Math.floor(next / AREA);
@@ -466,7 +466,7 @@ function settings() {
 $('gear').onclick = settings;
 $('leave').onclick = () => home(area);
 $('mute').onclick = () => { save.mute = !save.mute; store(); settings(); note(523); };
-$('priv').onclick = $('note').onclick = () => {
+$('priv').onclick = $('note').onclick = $('hello').onclick = () => {
   $('appPrivacy').hidden = !app; $('privacy').hidden = !save.adPrivacy; $('privacy').textContent = 'Privacidad de los anuncios';
   const d = $<HTMLDialogElement>('privacidad'); d.showModal(); d.scrollTop = 0;
 };
@@ -553,4 +553,8 @@ if (app) {
   }
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) { rearm(); void checkNews(); } });
-home(); void flush(); rearm(); void checkNews();
+home();
+if (!save.tut && !save.runs.length) { // primera vez: directo al tutorial y, al acabar, al nivel 1
+  $('hello').hidden = false; teach(TUTORIAL, () => { $('hello').hidden = true; void open(0); });
+}
+void flush(); rearm(); void checkNews();

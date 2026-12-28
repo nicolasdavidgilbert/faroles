@@ -2,6 +2,7 @@
 
 ## 0.6.1
 - La portada cabe en una pantalla, sin desplazarse.
+- La primera vez, el juego empieza directamente por «Cómo se juega».
 - Nueva pantalla de Ajustes: sonido, avisos, privacidad y cómo se juega.
 - «Novedades» avisa si no se ha podido activar.
 
