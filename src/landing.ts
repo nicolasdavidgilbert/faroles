@@ -1,7 +1,7 @@
 import { box, fit, house, lantern, mix, scene, WORLDS } from './art.ts';
 import { parse, status } from './engine.ts';
 
-export const DEMO = ['..#.', '#...', '...#', '.#..'];
+export const DEMO = ['.#..', '....', '..#.', '#...']; // sin simetría de giro: las calles libres no deben formar símbolos
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 function view(canvas: HTMLCanvasElement, rows: string[], lamps: number[], z: number) {
