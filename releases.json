@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.11.0",
+    "date": "2026-12-30T17:22:02Z",
+    "notes": [
+      "Cada nivel tiene tres faroles: uno grande por superarlo y dos pequeños, sin pistas y a la primera.",
+      "Al ganar ves cuáles has encendido, y en el mapa, los que te faltan en cada barrio.",
+      "Pistas de regalo: una por barrio completo y otra cada siete días de racha."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.11.0/faroles-0.11.0.apk",
+    "size": 9262005,
+    "sha256": "8c3adf99f1aafd5eb7a2e4a90b2b8b7fa1e7829ce19e338df4abd5d79c55cbb8"
+  },
+  {
     "version": "0.10.1",
     "date": "2026-12-30T16:27:53Z",
     "notes": [
