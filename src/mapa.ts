@@ -1,6 +1,7 @@
 // Mapa del mundo: un camino continuo con los 20 niveles de cada barrio. Se dibuja por barrios, solo los que están a la vista.
 import { house, lantern, mix, pen, WORLDS } from './art.ts';
 import type { World } from './art.ts';
+import { countLights, trio } from './premios.ts';
 
 export const MAP = { W: 390, H: 730, TOP: 230, BOTTOM: 150 }; // medidas de un barrio; TOP y BOTTOM, los remates del mundo
 /** Sitio del nivel k (0 a 19) dentro del barrio. El camino va y viene, y enlaza con el barrio siguiente. */
@@ -8,7 +9,7 @@ export function mapNode(area: number, k: number): [number, number] {
   const row = Math.floor(k / 4), c = k % 4, x = 62 + ((row + area) % 2 ? 3 - c : c) * 89;
   return [x, MAP.H - 150 - row * 122 - Math.sin((x - 62) / 267 * Math.PI) * 16];
 }
-type MapState = { done(level: number): boolean; next: number; last: boolean };
+type MapState = { done(level: number): boolean; got(level: number): number; next: number; last: boolean };
 
 export const { drawArea, drawMarker } = (() => {
 const { R, C, E, P, L, Q, rnd, at, glowAt } = pen, { W, H, TOP, BOTTOM } = MAP;
@@ -91,7 +92,11 @@ function drawArea(to: CanvasRenderingContext2D, area: number, st: MapState) {
         if (k === 1 || n === 0) { house(to, x - 29, yy - 54, 58, r + k + i, st.done(a * 20 + r * 4 + 3) ? 1 : 0, '', '', t); pen.use(to); } else deco[t.id][n % 2](x, yy);
       }]); });
     }
-    for (let k = 0; k < 20; k++) { const [x, y0] = mapNode(a, k), y = y0 + off(a); items.push([y + 20, () => { E(x, y + 15, 17, 5, '#00000040'); lamp(to, t, x, y - 6, 42, st.done(a * 20 + k)); }]); }
+    for (let k = 0; k < 20; k++) { const [x, y0] = mapNode(a, k), y = y0 + off(a); items.push([y + 20, () => {
+      const i = a * 20 + k, n = st.got(i);
+      if (st.done(i)) trio(to, t, x, y + 14, 1, { c: true, l: !!(n & 2), r: !!(n & 4), base: GROUND[t.id][2], glow: t.id === 'invierno' ? '#ffb52e' : t.glow });
+      else { E(x, y + 15, 17, 5, '#00000040'); lamp(to, t, x, y - 6, 42, false); }
+    }]); }
     if (t.id === 'mar') items.push([-9e3, () => { const b = H + off(a); fish(200, b - 330, 1, '#ffb52e'); fish(60, b - 575, -1, '#ff7d6b'); fish(330, b - 215, -1, '#ffb52e'); }]);
   }
   for (const [y, f] of items.sort((a, b) => a[0] - b[0])) if (y > -TOP && y < H + 100) f();
@@ -107,7 +112,10 @@ function drawArea(to: CanvasRenderingContext2D, area: number, st: MapState) {
     to.font = `700 21px ${FONT}`; const w = Math.max(to.measureText(s).width, 118) + 36, x = mapNode(a, 0)[0] < W / 2 ? W - w - 16 : 16;
     for (const q of [x + 22, x + w - 22]) L([[q, y], [q, y + 44]], '#5b3d28', 6);
     R(x, y - 26, w, 52, 12, t.page); to.strokeStyle = t.accent; to.lineWidth = 2.5; to.stroke();
-    to.fillStyle = t.accent; to.fillText(s, x + w / 2, y - 7); to.font = `13px ${FONT}`; to.fillStyle = '#fff'; to.fillText(`Niveles ${a * 20 + 1} a ${a * 20 + 20}`, x + w / 2, y + 13);
+    to.fillStyle = t.accent; to.fillText(s, x + w / 2, y - 7); to.font = `13px ${FONT}`; to.fillStyle = '#fff';
+    let n = 0; for (let k = 0; k < 20; k++) if (st.done(a * 20 + k)) n += countLights(st.got(a * 20 + k));
+    if (!n) { to.fillText(`Niveles ${a * 20 + 1} a ${a * 20 + 20}`, x + w / 2, y + 13); continue; }
+    const m = to.measureText(`${n} de 60`).width; lantern(to, x + w / 2 - m / 2 - 14, y + 3, 19, 1, false, t); pen.use(to); to.textAlign = 'left'; to.fillStyle = '#fff'; to.fillText(`${n} de 60`, x + w / 2 - m / 2 + 9, y + 13); to.textAlign = 'center';
   }
   if (st.last) { to.textAlign = 'left'; to.fillStyle = '#fff'; to.font = `700 17px ${FONT}`; to.fillText('Y el viaje sigue…', 24, -128); to.font = `14px ${FONT}`; to.fillStyle = '#c3cbe6'; to.fillText(`Niveles ${area * 20 + 21} en adelante`, 24, -106); }
 }

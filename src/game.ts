@@ -6,6 +6,7 @@ import type { Puzzle } from './engine.ts';
 import { fit, box, house, lantern, mix, scene, skin, worldAt, worldName, WORLDS, moodOf } from './art.ts';
 import type { Mood } from './art.ts';
 import { drawArea, drawMarker, MAP, mapNode } from './mapa.ts';
+import { areasToGift, CLEAN, countLights, lightsFromRuns, lightsOf, missing, SOLO, streakGift, trio } from './premios.ts';
 import type { World } from './art.ts';
 import { LEVELS } from './levels.ts';
 import { VOICES, ambience, pitch } from './sonido.ts';
@@ -32,13 +33,16 @@ const app = bridge?.isNativePlatform() ? bridge : null;
 
 // --- Guardado local ---
 type Run = { id: string; conflicts: number; resets: number; level: string; start: string; seconds: number; taps: number; undos: number; hints: number; won: boolean };
-type Save = { done: number[]; daily: string; streak: number; mute: boolean; quiet: boolean; plain: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; canal: string; avisos: NoticePrefs; seen: string[] };
-const save: Save = { done: [], daily: '', streak: 0, mute: false, quiet: false, plain: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, canal: '', avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
+type Save = { done: number[]; daily: string; streak: number; mute: boolean; quiet: boolean; plain: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; canal: string; luces: Record<number, number>; regalos: number[]; premios: boolean; avisos: NoticePrefs; seen: string[] };
+const save: Save = { done: [], daily: '', streak: 0, mute: false, quiet: false, plain: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, canal: '', luces: {}, regalos: [], premios: false, avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
 try { Object.assign(save, JSON.parse(localStorage.getItem('faroles') || '{}')); } catch { /* sin guardado previo */ }
 if (save.done.length) save.tut = true; // quien ya jugaba no repite el tutorial
 if (save.done.some(i => i >= 12)) save.mir = true;
 // Hasta la 0.5.0 el servidor podía rechazar tandas enteras: se reenvía una vez todo lo guardado. Repetir no duplica.
 if (!save.resent) { save.pending = save.runs.map(r => r.id); save.resent = true; }
+// Quien ya jugaba: sus faroles, según sus partidas, y una pista por cada barrio que ya tenía completo.
+let welcome = 0;
+if (!save.premios) { save.luces = lightsFromRuns(save.runs); save.regalos = areasToGift(save.done, [], 20); welcome = save.regalos.length; save.tips += welcome; save.premios = true; }
 const store = () => { try { localStorage.setItem('faroles', JSON.stringify(save)); } catch { /* modo privado */ } };
 
 // --- Envío de datos: lo local es solo una cola por si no hay conexión ---
@@ -213,14 +217,14 @@ function begin2(label: string) {
   screen('game');
   run = { id: uuid(), conflicts: 0, resets: 0, level: label, start: new Date().toISOString(), seconds: 0, taps: 0, undos: 0, hints: 0, won: false };
   save.runs.push(run); if (save.runs.length > 300) save.runs.shift();
-  spent = 0; t0 = performance.now();
+  spent = 0; t0 = performance.now(); lost = [0, 0];
   clear(); mark();
 }
 function clear() {
   const n = p.cells.length;
   s = new Int8Array(n); past = []; won = false; wave = 0; focus = -1; cursor = -1;
   shown = new Float32Array(n); from = new Float32Array(n); goal = new Float32Array(n); begin = new Float32Array(n); popAt = new Float32Array(n);
-  tipButton(); $('tools').hidden = inLesson; $('lessonbar').hidden = !inLesson; $('done').hidden = true; rings.clear();
+  endFiesta(false); header(); tipButton(); $('tools').hidden = inLesson; $('lessonbar').hidden = !inLesson; $('done').hidden = true; rings.clear();
   coach(isDaily ? 'Un barrio nuevo cada día, igual para todos.' : COACH[level] || (!inLesson && level % AREA === 0 && world.light ? `En este barrio, los faroles ${world.light}.` : ''));
   update(-1); resize();
 }
@@ -247,7 +251,7 @@ function setCell(i: number, v: number) {
   if (v === 1) popAt[i] = performance.now();
   const fresh = update(v === 1 ? i : -1);
   if (won) return;
-  if (v === 1 && st.conflicts.has(i)) { run.conflicts++; note(150, 0, .22, .12, 'sawtooth'); buzz(35); }
+  if (v === 1 && st.conflicts.has(i)) { run.conflicts++; header(); note(150, 0, .22, .12, 'sawtooth'); buzz(35); }
   else if (v === 1) { buzz(10); for (let k = 0; k < Math.min(fresh, 7); k++) chime(k, k * .045, .3, .08); }
   else note(v === 2 ? 330 : 220, 0, .1, .06);
   explain();
@@ -292,19 +296,25 @@ function explain() {
 }
 function win() {
   won = true; spent += performance.now() - t0; wave = performance.now() + 250;
-  run.seconds = Math.round(spent / 1000); run.won = true;
+  run.seconds = Math.round(spent / 1000); run.won = true; gift = 0;
   if (inLesson) { rings.clear(); } else if (isDaily) {
     if (save.daily !== todayKey) {
       const gap = save.daily ? dayNum(todayKey) - dayNum(save.daily) : 99;
       save.streak = gap <= 2 ? save.streak + 1 : 1; // se perdona un día sin jugar
-      save.daily = todayKey;
+      save.daily = todayKey; if (streakGift(save.streak)) gift = 1;
     }
-  } else if (!save.done.includes(level)) save.done.push(level);
+  } else {
+    if (!save.done.includes(level)) save.done.push(level);
+    save.luces[level] = (save.luces[level] ?? 0) | lightsOf(run);
+    const full = areasToGift(save.done, save.regalos, AREA); save.regalos.push(...full); gift = full.length;
+  }
+  save.tips += gift;
   mark(); buzz(60); if (isDaily) rearm();
   [0, 2, 3, 5, 7].forEach((k, n) => chime(k, .25 + n * .09, .7, .11));
-  coach('');
+  coach(''); const mine = run.id;
+  if (!inLesson && !isDaily) setTimeout(() => { if (won && run.id === mine && !$('game').hidden) fiesta(); }, calm ? 100 : 1100);
   setTimeout(() => {
-    if (!won) return;
+    if (!won || run.id !== mine) return;
     $('tools').hidden = $('lessonbar').hidden = true; $('done').hidden = false;
     $('doneTitle').parentElement!.className = inLesson ? 'lesson' : '';
     if (inLesson) {
@@ -312,11 +322,86 @@ function win() {
       $('next').textContent = lessonAt < queue.length - 1 ? 'Siguiente' : '¡A jugar!'; resize(); return;
     }
     $('doneTitle').textContent = '¡Barrio encendido!';
-    $('doneInfo').textContent = `${run.seconds} s${isDaily ? ` · racha ${save.streak}` : ''}`;
+    $('doneInfo').textContent = `${run.seconds} s${isDaily ? ` · racha ${save.streak}` : ''}${gift ? ' · +1 pista' : ''}`;
     $('share').hidden = !isDaily; $('remind').hidden = !(app && isDaily && !save.avisos.reto);
     if (!isDaily && areaDone()) $('doneTitle').textContent = `¡${worldName(Math.floor(level / AREA))}, completo!`;
     $('next').textContent = isDaily || lastOfArea() ? 'Ver el mapa' : 'Siguiente'; resize();
   }, calm ? 100 : 750);
+}
+
+// --- Los tres faroles del nivel ---
+let lost = [0, 0], gift = 0, headRaf = 0, showRaf = 0, showAt = 0, told = 0;
+const smooth = (u: number) => { u = Math.max(0, Math.min(1, u)); return u * u * (3 - 2 * u); };
+const EASY = 5; // en los primeros niveles no se apagan a mitad de partida: se ve al final
+function chances() { // lo ya ganado en este nivel no se pierde al repetirlo
+  const bits = (save.luces[level] ?? 0) | lightsOf(run); return [!!(bits & SOLO), !!(bits & CLEAN)];
+}
+function header() { // en la cabecera, a qué se aspira ahora mismo
+  const c = $<HTMLCanvasElement>('trio'); c.hidden = inLesson || isDaily; if (c.hidden) return;
+  const now = performance.now(), [l, r] = level < EASY ? [true, true] : chances(); let moving = false;
+  if (!l && !lost[0]) lost[0] = now; if (!r && !lost[1]) lost[1] = now;
+  const g = fit(c, 92, 60); trio(g, world, 46, 50, .92, { c: false, l, r });
+  lost.forEach((at, i) => { const u = (now - at) / 800; if (at && u < 1 && !calm) { smoke(g, 46 + (i ? 19 : -19), 30, u); moving = true; } });
+  c.setAttribute('aria-label', `Faroles en juego: ${l ? 'sin pistas' : 'sin pistas, perdido'}; ${r ? 'a la primera' : 'a la primera, perdido'}`);
+  cancelAnimationFrame(headRaf); if (moving) headRaf = requestAnimationFrame(header);
+}
+function smoke(g: CanvasRenderingContext2D, x: number, y: number, u: number, k = 1) {
+  if (u <= 0 || u >= 1) return; g.fillStyle = '#aab4cf';
+  for (let i = 0; i < 5; i++) { g.globalAlpha = .55 * (1 - u); g.beginPath(); g.arc(x + Math.sin(i * 2 + u * 4) * 5 * k, y - u * (18 + i * 5) * k, (2 + u * 4) * k, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+}
+function sparks(g: CanvasRenderingContext2D, x: number, y: number, u: number, n: number, r: number) {
+  if (u <= 0 || u >= 1) return;
+  for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + i * .7, d = r * (1 - (1 - u) ** 3) * (.6 + i * 37 % 10 / 22); g.globalAlpha = 1 - u; g.fillStyle = i % 3 ? '#ffe39a' : '#ffb347'; g.beginPath(); g.arc(x + Math.cos(a) * d, y + Math.sin(a) * d + u * u * 26, 3.4 - u * 2.4, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+}
+function rest() { // donde se quedan: el hueco de los consejos
+  const [l, r] = chances(); $('coach').hidden = true; $('logro').hidden = false; $('trio').style.visibility = 'hidden';
+  for (const [id, on, yes] of [['logroL', l, 'Sin pistas'], ['logroR', r, 'A la primera']] as [string, boolean, string][]) { const e = $(id); e.textContent = yes; e.className = on ? 'on' : ''; e.setAttribute('aria-label', yes + (on ? ': conseguido' : ': sin conseguir')); }
+  trio(fit($<HTMLCanvasElement>('logroC'), 150, 116), world, 75, 92, 1.5, { c: true, l, r });
+}
+function endFiesta(stay: boolean) {
+  cancelAnimationFrame(showRaf); cancelAnimationFrame(headRaf); $('fiesta').hidden = true; $('trio').style.visibility = '';
+  if (stay) rest(); else { $('coach').hidden = false; $('logro').hidden = true; }
+}
+$('fiesta').onclick = () => { if (performance.now() - showAt > 350) endFiesta(true); }; // un toque la salta
+function fiesta() { // van al centro, se encienden de uno en uno y suben
+  if (calm) return endFiesta(true);
+  showAt = performance.now(); told = 0; $('fiesta').hidden = false; $('trio').style.visibility = 'hidden'; show();
+}
+function show() {
+  const c = $<HTMLCanvasElement>('fiesta'), w = innerWidth, h = innerHeight, t = (performance.now() - showAt) / 1000, dpr = Math.min(devicePixelRatio || 1, 2);
+  if (t >= 4.75) return endFiesta(true);
+  if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); }
+  const g = c.getContext('2d')!, a = $('trio').getBoundingClientRect(), b = $('coach').getBoundingClientRect(), k = Math.min(1, w / 390, h / 700);
+  const [l, r] = chances(), T = [.65, 1.35, 2.05, 2.7], go = smooth(t / .5), back = smooth((t - 4.2) / .5), fade = 1 - back, u = (at: number, len: number) => (t - at) / len;
+  const pop = (at: number) => { const v = u(at, .45); return v <= 0 || v >= 1 ? 1 : 1 + .42 * Math.sin(v * Math.PI) * (1 - v * .35); };
+  const A = [a.left + 46, a.top + 50, .92], M = [w / 2, h * .465, 3.5 * k], B = [b.left + b.width / 2, b.top + 72, 1.5], P = A.map((v, i) => { const m = v + (M[i] - v) * go; return m + (B[i] - m) * back; }), [x, y, z] = P;
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  g.globalAlpha = .84 * smooth(t / .4) * fade; g.fillStyle = '#080d1c'; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
+  const early = level < EASY, hold = [l || (early && t < T[1]), r || (early && t < T[2])]; // en los primeros, aquí se ve si se apaga
+  trio(g, world, x, y, z, { c: t > T[0], l: hold[0], r: hold[1], sc: pop(T[0]), sl: l ? pop(T[1]) : 1, sr: r ? pop(T[2]) : 1, burst: 1 + .5 * Math.max(0, 1 - Math.abs(u(T[0], .5) - .4) * 2.2) });
+  sparks(g, x, y - 26 * z, u(T[0], .9), 22, 120 * k);
+  if (l) sparks(g, x - 21 * z, y - 17 * z, u(T[1], .8), 14, 75 * k); else if (early) smoke(g, x - 21 * z, y - 24 * z, u(T[1], .8), 2);
+  if (r) sparks(g, x + 21 * z, y - 17 * z, u(T[2], .8), 14, 75 * k); else if (early) smoke(g, x + 21 * z, y - 24 * z, u(T[2], .8), 2);
+  if (l && r) [-90, 90, 0].forEach((d, i) => sparks(g, w / 2 + d * k, y - (60 + i * 30) * k, u(T[3] + i * .12, .9), 18, 110 * k));
+  const say = (s: string, px: number, py: number, size: number, color: string, at: number, align: CanvasTextAlign = 'center') => {
+    const o = smooth(u(at, .25)) * fade; if (!o) return; g.globalAlpha = o; g.fillStyle = color; g.textAlign = align; g.textBaseline = 'middle';
+    g.font = `700 ${size}px "Trebuchet MS","Fira Sans",system-ui,sans-serif`; const over = Math.min(1, (w - 28) / g.measureText(s).width); if (over < 1) g.font = `700 ${size * over}px "Trebuchet MS","Fira Sans",system-ui,sans-serif`; g.fillText(s, px, py); g.globalAlpha = 1;
+  };
+  const many = (n: number, one: string, more: string) => n > 1 ? `Con ${n} ${more}` : `Con ${one}`;
+  say(areaDone() ? `¡${worldName(Math.floor(level / AREA))}, completo!` : '¡Barrio encendido!', w / 2, M[1] - 196 * k, 29 * k, world.accent, T[0]);
+  ([[l, 'Sin pistas', many(run.hints, 'una pista', 'pistas'), T[1], 48], [r, 'A la primera', many(run.conflicts, 'un error', 'errores'), T[2], 82]] as [boolean, string, string, number, number][]).forEach(([ok, yes, no, at, d]) => {
+    const o = smooth(u(at, .25)) * fade, px = w / 2 - 67, py = M[1] + d * k; if (!o) return;
+    g.globalAlpha = o; g.fillStyle = ok ? '#ffcf3f' : '#66739a'; g.beginPath(); g.arc(px, py, 10, 0, 7); g.fill(); g.strokeStyle = ok ? '#2b1c05' : '#101c33'; g.lineWidth = 2.6; g.lineCap = 'round'; g.beginPath();
+    if (ok) { g.moveTo(px - 5, py); g.lineTo(px - 1, py + 4); g.lineTo(px + 5, py - 4); } else { g.moveTo(px - 4, py); g.lineTo(px + 4, py); } g.stroke(); g.globalAlpha = 1;
+    say(ok ? yes : no, px + 20, py + 1, 19, ok ? '#ffffff' : '#aab4cf', at, 'left');
+  });
+  say(l && r ? '¡Los tres faroles!' : 'Repítelo cuando quieras para encenderlo'.replace(/lo$/, l || r ? 'lo' : 'los'), w / 2, M[1] + 130 * k, l && r ? 24 : 16, l && r ? world.accent : '#d5dbec', T[3]);
+  if (gift) say('Has ganado una pista', w / 2, M[1] + 164 * k, 18, '#ffe39a', T[3] + .15);
+  const sound = [() => chime(4, 0, .7, .13), () => l ? chime(6, 0, .5, .11) : note(196, 0, .15, .05), () => r ? chime(7, 0, .5, .11) : note(196, 0, .15, .05), () => { if (l && r) [7, 9, 11].forEach((n, i) => chime(n, i * .09, .7, .1)); }];
+  while (told < 4 && t > T[told]) sound[told++]();
+  showRaf = requestAnimationFrame(show);
 }
 
 function resize() {
@@ -439,7 +524,7 @@ $('privacy').onclick = () => {
 $('hint').onclick = () => {
   if (won) return; if (save.tips < 1) { void refill(); return; }
   const h = hint(p, s); if (!h) return;
-  run.hints++; save.tips--; store(); tipButton();
+  run.hints++; header(); save.tips--; store(); tipButton();
   if (h.kind === 'wrong') { setCell(h.cell, 0); coach('Esa casilla estaba mal. La he vaciado.'); }
   else {
     setCell(h.cell, 1);
@@ -477,12 +562,12 @@ function tile(a: number, next: number, done: Set<number>) {
   const top = a === areas - 1 ? MAP.TOP : 0, h = MAP.H + top + (a ? 0 : MAP.BOTTOM), d = document.createElement('div'), c = document.createElement('canvas');
   d.className = 'tile'; d.style.top = (areaTop(a) - top) * mapK + 'px';
   const r = Math.min(devicePixelRatio || 1, 2), w = Math.round(MAP.W * mapK * r); c.width = w; c.height = Math.round(h * mapK * r); c.style.width = '100%'; c.style.height = h * mapK + 'px';
-  const g = c.getContext('2d')!; g.scale(w / MAP.W, w / MAP.W); g.translate(0, top); drawArea(g, a, { done: i => done.has(i), next, last: a === areas - 1 });
+  const g = c.getContext('2d')!; g.scale(w / MAP.W, w / MAP.W); g.translate(0, top); drawArea(g, a, { done: i => done.has(i), got: i => save.luces[i] ?? 0, next, last: a === areas - 1 });
   d.append(c, ...Array.from({ length: AREA }, (_, k) => {
     const i = a * AREA + k, b = document.createElement('button'), [x, y] = mapNode(a, k), lit = done.has(i);
     b.style.cssText = `left:${x * mapK}px;top:${(y + top + 2) * mapK}px;width:${Math.min(76, 72 * mapK)}px;height:${Math.min(76, 72 * mapK)}px`; b.dataset.level = String(i + 1);
     b.disabled = i > next + 2 && !lit; // se pueden saltar dos niveles
-    b.setAttribute('aria-label', `Nivel ${i + 1}${lit ? ', completado' : i === next ? ', el siguiente' : b.disabled ? ', bloqueado' : ''}`); b.onclick = () => lit ? void card(i) : void open(i); return b;
+    b.setAttribute('aria-label', `Nivel ${i + 1}${lit ? `, completado, ${countLights(save.luces[i] ?? 0)} de 3 faroles` : i === next ? ', el siguiente' : b.disabled ? ', bloqueado' : ''}`); b.onclick = () => lit ? void card(i) : void open(i); return b;
   }));
   return d;
 }
@@ -510,12 +595,12 @@ $('find').onclick = () => $('sky').scrollTo({ top: center(firstPending()), behav
 function stand(x: number, y: number) { $('here').style.transform = `translate(${x - 65 * mapK}px,${y - 85 * mapK}px)`; }
 function marker(level: number) { const c = $<HTMLCanvasElement>('here'), g = fit(c, 130 * mapK, 130 * mapK); g.scale(mapK, mapK); drawMarker(g, worldAt(Math.floor(level / AREA)), String(level + 1)); }
 function home(keep = false) { // «keep»: volver a donde estabas mirando
-  ticket++; cancelAnimationFrame(walk);
+  ticket++; cancelAnimationFrame(walk); endFiesta(false);
   screen('home'); $('hello').hidden = true;
   const sky = $('sky'), n = save.done.length, next = firstPending(), today = save.daily === dayKey(), last = Math.floor(next / AREA);
   const alive = save.daily && dayNum(dayKey()) - dayNum(save.daily) <= 2 ? save.streak : 0;
   laid = sky.clientWidth + 'x' + sky.clientHeight; mapK = sky.clientWidth / MAP.W; areas = Math.ceil((last + 2) / WORLDS.length) * WORLDS.length;
-  const key = [save.done.length, next, mapK, areas].join();
+  const key = [save.done.length, next, mapK, areas, Object.values(save.luces).reduce((a, b) => a + b, 0)].join();
   if (key !== mapKey) { mapKey = key; tiles.forEach(t => t.remove()); tiles.clear(); $('world').style.height = (MAP.TOP + areas * MAP.H + MAP.BOTTOM) * mapK + 'px'; }
   sky.scrollTop = keep && mapTop ? mapTop : center(next); mapTop = sky.scrollTop; place();
   marker(next); stand(...spot(next));
@@ -554,13 +639,14 @@ async function card(i: number) { // ficha de un nivel superado
   const t = worldAt(Math.floor(i / AREA)), mine = ticket, rows = await getLevel(i); if (mine !== ticket) return;
   const best = Math.min(...save.runs.filter(r => r.won && r.level === String(i + 1)).map(r => r.seconds)), q = parse(rows);
   $('fichaName').textContent = `Nivel ${i + 1}`; $('fichaInfo').textContent = `${worldName(Math.floor(i / AREA))} · ${Number.isFinite(best) ? `tu mejor tiempo: ${best} s` : 'completado'}`;
-  const z = Math.floor(190 / Math.max(q.w, q.h)), g = fit($<HTMLCanvasElement>('fichaBoard'), z * q.w, z * q.h);
+  const z = Math.floor(150 / Math.max(q.w, q.h)), g = fit($<HTMLCanvasElement>('fichaBoard'), z * q.w, z * q.h);
   q.cells.forEach((c, k) => {
     const x = k % q.w * z, y = Math.floor(k / q.w) * z, m = c === '/' || c === '\\';
     if (c === '.' || m) { g.fillStyle = m ? mix(t.page, t.tile, .5) : t.tile; box(g, x + 1, y + 1, z - 2, z - 2, z * .14); g.fill(); }
     if (m) { g.strokeStyle = '#d8f3ff'; g.lineWidth = z * .12; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + z * .22, y + z * (c === '/' ? .78 : .22)); g.lineTo(x + z * .78, y + z * (c === '/' ? .22 : .78)); g.stroke(); }
     else if (c !== '.') house(g, x, y, z, k * 7 + i, 1, c === '#' ? '' : c, save.plain ? '' : 'ok', t, save.plain ? '' : 'happy');
   });
+  const got = save.luces[i] ?? 0; trio(fit($<HTMLCanvasElement>('fichaLuces'), 190, 96), t, 95, 84, 1.7, { c: true, l: !!(got & SOLO), r: !!(got & CLEAN) }); $('fichaFalta').textContent = missing(got);
   const d = $<HTMLDialogElement>('ficha'); $('again').onclick = () => { d.close(); void open(i); }; d.showModal();
 }
 $('ficha').addEventListener('click', e => { if (e.target === $('ficha')) $<HTMLDialogElement>('ficha').close(); });
@@ -700,4 +786,5 @@ home();
 if (!save.tut && !save.runs.length) { // primera vez: directo al tutorial y, al acabar, al nivel 1
   $('hello').hidden = false; teach(TUTORIAL, () => { $('hello').hidden = true; void open(0); });
 }
+if (welcome) { showNews({ id: 'regalo', text: `Cada nivel tiene ahora tres faroles. Por los barrios que ya habías completado te ${welcome > 1 ? `regalamos ${welcome} pistas` : 'regalamos una pista'}.`, button: '', link: '' }); store(); }
 void flush(); rearm(); void checkNews();

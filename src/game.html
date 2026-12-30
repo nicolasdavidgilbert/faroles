@@ -37,16 +37,18 @@
   <p class="note" id="version"></p>
 </main>
 <main id="game" hidden>
-  <header class="top"><button id="back" class="icon" aria-label="Volver al mapa">‹</button><h2 id="title"></h2><span id="count"></span></header>
+  <header class="top"><button id="back" class="icon" aria-label="Volver al mapa">‹</button><h2 id="title"></h2><canvas id="trio" role="img" hidden></canvas><span id="count"></span></header>
   <p id="coach" class="coach" aria-live="polite"></p>
+  <div id="logro" role="status" hidden><span id="logroL"></span><canvas id="logroC" aria-hidden="true"></canvas><span id="logroR"></span></div>
   <div class="stage"><canvas id="view" aria-hidden="true"></canvas><canvas id="board" tabindex="0" aria-label="Tablero. Flechas para moverte, espacio para cambiar la casilla."></canvas></div>
   <footer id="tools"><button id="undo">Deshacer</button><button id="reset">Reiniciar</button><button id="hint">Pista</button></footer>
   <!--WEB--><nav class="web" id="more" hidden><a href="/android">Consigue más pistas en la app</a></nav><!--/WEB-->
   <footer id="lessonbar" hidden><button id="skip" class="link">Saltar tutorial</button></footer>
   <button id="hello" class="note" hidden>Guardamos tus partidas para mejorar el juego</button>
   <footer id="done" hidden><div><strong id="doneTitle"></strong><span id="doneInfo"></span></div><button id="remind" class="link" hidden>Avísame del reto de mañana</button><button id="share" class="second">Compartir</button><button id="next" class="big">Siguiente</button></footer>
+  <canvas id="fiesta" aria-hidden="true" hidden></canvas>
 </main>
-<dialog id="ficha" aria-labelledby="fichaName"><h2 id="fichaName"></h2><p id="fichaInfo"></p><canvas id="fichaBoard" aria-hidden="true"></canvas><button id="again" class="big">Jugar otra vez</button><form method="dialog"><button class="link">Cerrar</button></form></dialog>
+<dialog id="ficha" aria-labelledby="fichaName"><h2 id="fichaName"></h2><p id="fichaInfo"></p><canvas id="fichaLuces" aria-hidden="true"></canvas><p id="fichaFalta"></p><canvas id="fichaBoard" aria-hidden="true"></canvas><button id="again" class="big">Jugar otra vez</button><form method="dialog"><button class="link">Cerrar</button></form></dialog>
 <dialog id="dlg"><h2>Tus partidas</h2><p id="dataNote"></p><pre id="stats"></pre><button id="copy" class="big">Copiar</button><form method="dialog"><button class="link">Cerrar</button></form></dialog>
 <dialog id="avisos"><h2>Avisos</h2>
   <label><input type="checkbox" id="aReto"><span><b>Reto diario</b>Un recordatorio al día, si aún no lo has hecho.</span></label>

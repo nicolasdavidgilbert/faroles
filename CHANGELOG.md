@@ -1,5 +1,10 @@
 # Versiones de la app Android
 
+## 0.11.0
+- Cada nivel tiene tres faroles: uno grande por superarlo y dos pequeños, sin pistas y a la primera.
+- Al ganar ves cuáles has encendido, y en el mapa, los que te faltan en cada barrio.
+- Pistas de regalo: una por barrio completo y otra cada siete días de racha.
+
 ## 0.10.1
 - Las versiones nuevas se avisan solas a quien tiene «Novedades» activado.
 
