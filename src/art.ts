@@ -5,6 +5,7 @@ const hex = (h: string) => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 export const mix = (a: string, b: string, t: number) => { const x = hex(a), y = hex(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
 export const box = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number) => { g.beginPath(); g.roundRect(x, y, w, h, r); };
 
+export type Mood = 'scared' | 'sad' | 'happy' | 'shock' | 'scaredzz' | 'sadzz' | 'shockzz';
 export const { WORLDS, house, lantern, scene, pen } = (() => {
 let g: CanvasRenderingContext2D; // lienzo en uso; los dibujos de casas y luces van en una casilla de 1 × 1
 const unit=()=>Math.hypot(g.getTransform().a,g.getTransform().b); // las sombras se miden en píxeles reales
@@ -87,19 +88,42 @@ const luna: World = {id:"luna",light:"son focos",name:'Base lunar',sub:'Cúpulas
  lamp(){for(const x of [-.17,.17])L([[0,.12],[x,.37]],'#1c2240',.05);L([[0,.12],[0,.3]],'#1c2240',.05);C(0,-.09,.23,'#fafeff');g.strokeStyle='#1c2240';g.lineWidth=.045;g.beginPath();g.arc(0,-.09,.23,0,7);g.stroke();R(-.13,.1,.26,.07,.02,'#1c2240');Q([-.12,-.12],[-.08,-.22],[.01,-.24],'#7fc6ff',.03)}};
 const WORLDS: World[] = [clasico, invierno, verano, apocalipsis, mar, otono, neon, desierto, luna];
 
+/** Cara de una casa: las ventanas son los ojos. «zz» al final = parpadeo. */
+function face(mood: Mood, world: World) {
+  const ink = '#17131f', shut = mood.endsWith('zz'), m = mood.replace('zz', '');
+  for (const s of [-1, 1]) {
+    const x = .5 + s * .165, y = .63;
+    if (m === 'happy') { C(x, y, .118, mix(world.glow, '#ffffff', .35)); g.strokeStyle = ink; g.lineWidth = .042; g.lineCap = 'round'; g.beginPath(); g.arc(x, y + .03, .062, Math.PI * 1.08, Math.PI * 1.92); g.stroke(); continue; }
+    const r = m === 'shock' ? .132 : m === 'scared' ? .125 : .115, p = m === 'shock' ? .045 : .058;
+    if (shut) L([[x - r * .8, y + .02], [x + r * .8, y + .02]], ink, .04);
+    else { C(x, y, r, '#ffffff'); C(x, y + (m === 'sad' ? .022 : 0), p, ink); }
+    if (m !== 'sad') L([[x - s * .075, y - r - .045], [x + s * .085, y - r + .002]], ink, .03);
+  }
+  if (m === 'happy') { g.fillStyle = '#7a1f2b'; g.beginPath(); g.moveTo(.41, .785); g.quadraticCurveTo(.5, .925, .59, .785); g.closePath(); g.fill(); }
+  else if (m === 'shock') E(.5, .84, .043, .054, ink);
+  else if (m === 'scared') L(Array.from({ length: 13 }, (_, i) => [.5 + (i - 6) * .018, .835 + Math.sin(i * 1.6) * .014]), ink, .03);
+  else Q([.435, .85], [.5, .81], [.565, .85], ink, .034);
+}
+
 // Cada casa se dibuja una vez por estado y se reutiliza: un tablero grande no recalcula nada al animarse.
 const kept = new Map<string, HTMLCanvasElement>();
-function house(to: CanvasRenderingContext2D, x: number, y: number, s: number, seed: number, glow: number, label = '', state = '', world = WORLDS[0]) {
+function house(to: CanvasRenderingContext2D, x: number, y: number, s: number, seed: number, glow: number, label = '', state = '', world = WORLDS[0], mood: Mood | '' = '') {
   const o = Math.round(Math.min(1, Math.max(0, glow)) * 10) / 10, m = to.getTransform(), k = m.a, n = seed % 4, side = Math.ceil(s * k * 1.4);
   if (side < 1) return;
-  const key = [world.id, n, o, label, state, side].join();
+  const key = [world.id, n, o, label, state, side, mood].join();
   let c = kept.get(key);
   if (!c) {
     if (kept.size > 500) kept.clear();
     c = document.createElement('canvas'); c.width = c.height = side; kept.set(key, c);
     g = c.getContext('2d')!; g.scale(side / 1.4, side / 1.4); g.translate(.2, .2);
     const kind = world.build(o, n);
-    if (label) {
+    if (mood) {
+      face(mood, world);
+      if (label) { // el número, en el tejado
+        const ok = state === 'ok', b = s < 42 ? 1.22 : 1; C(.5, .225, .215 * b, ok ? '#7a5312' : '#ffffff'); C(.5, .225, .19 * b, ok ? '#ffe9a8' : state === 'over' ? '#b3261e' : '#0c1222');
+        g.fillStyle = ok ? '#3d2806' : '#fff'; g.font = `700 ${.36 * b}px "Trebuchet MS",system-ui,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, .5, .24);
+      }
+    } else if (label) {
       R(.27, .42, .46, .45, .09, state === 'over' ? '#b3261e' : state === 'ok' ? '#ffe9a8' : '#0c1222');
       g.strokeStyle = state === 'over' ? '#fff' : '#ffffff55'; g.lineWidth = state === 'over' ? .035 : .015; g.stroke();
       g.fillStyle = state === 'ok' ? '#3d2806' : '#fff'; g.font = '700 .39px "Trebuchet MS",system-ui,sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(label, .5, .665);
@@ -119,13 +143,13 @@ function lantern(to: CanvasRenderingContext2D, x: number, y: number, s: number, 
   });
 }
 /** Paisaje de w × h con «n» casas, de las que «lit» están encendidas. */
-function scene(to: CanvasRenderingContext2D, world: World, w: number, h: number, n: number, lit: number) {
+function scene(to: CanvasRenderingContext2D, world: World, w: number, h: number, n: number, lit: number, faces = false) {
   g = to; const q = g.createLinearGradient(0, 0, 0, h - 40);
   world.sky.forEach((c, i) => q.addColorStop(i / (world.sky.length - 1), c)); g.fillStyle = q; g.fillRect(0, 0, w, h); world.back(w, h);
   g.fillStyle = world.ground; g.beginPath(); g.moveTo(0, h); g.lineTo(0, h - 46); g.quadraticCurveTo(w / 2, h - 58, w, h - 46); g.lineTo(w, h); g.fill();
   if (!n) return;
   const s = w / n * .86;
-  for (let i = 0; i < n; i++) house(to, i * w / n + s * .03, h - 34 - s * .95 - i % 2 * 6, s, i, i < lit ? 1 : 0, '', '', world);
+  for (let i = 0; i < n; i++) house(to, i * w / n + s * .03, h - 34 - s * .95 - i % 2 * 6, s, i, i < lit ? 1 : 0, '', '', world, !faces ? '' : i < lit ? 'happy' : 'sadzz');
   for (let i = 1; i < n; i++) if (i <= lit) { g = to; const x = i * w / n - 3, y = h - 38; glowAt(x, y - 8, 52, world.glow); lantern(to, x - 23, y - 23, 46, 1, false, world); }
 }
 const pen = { R, C, E, P, L, Q, rnd, at, glowAt, unit, use(to: CanvasRenderingContext2D) { g = to; }, get g() { return g; } }; // para el mapa
@@ -134,6 +158,8 @@ return { WORLDS, house, lantern, pen, scene: Object.assign(scene, {
   glow(to: CanvasRenderingContext2D, x: number, y: number, r: number, c: string) { g = to; glowAt(x, y, r, c); },
 }) };
 })();
+/** Cómo se siente una casa: según su número y si le llega luz. */
+export const moodOf = (state: string, lit: boolean): Mood => state === 'over' ? 'shock' : state === 'ok' || (!state && lit) ? 'happy' : lit ? 'sad' : 'scared';
 export const worldAt = (area: number) => WORLDS[area % WORLDS.length];
 export const worldName = (area: number) => worldAt(area).name + (area >= WORLDS.length ? ` ${Math.floor(area / WORLDS.length) + 1}` : '');
 /** Colores de la interfaz que salen de cada mundo. */

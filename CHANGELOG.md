@@ -1,5 +1,10 @@
 # Versiones de la app Android
 
+## 0.10.0
+- Las casas tienen cara: se asustan a oscuras, sonríen con su número correcto y se sorprenden si les sobran faroles.
+- El número está ahora en el tejado.
+- En Ajustes puedes quitar las caras.
+
 ## 0.9.1
 - En Ajustes hay un botón para actualizar la app, que te dice si hay una versión nueva.
 - Al tocar la notificación de una versión nueva se abre directamente la página de descarga.

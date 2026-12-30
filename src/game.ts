@@ -3,7 +3,8 @@ import { armNotices, noticesAllowed, pendingUpdate, pickNews, PUSH, setPush, TIE
 import type { NoticePrefs } from './avisos.ts';
 import { daily, endless, FIXED, hint, parse, status } from './engine.ts';
 import type { Puzzle } from './engine.ts';
-import { fit, box, house, lantern, mix, scene, skin, worldAt, worldName, WORLDS } from './art.ts';
+import { fit, box, house, lantern, mix, scene, skin, worldAt, worldName, WORLDS, moodOf } from './art.ts';
+import type { Mood } from './art.ts';
 import { drawArea, drawMarker, MAP, mapNode } from './mapa.ts';
 import type { World } from './art.ts';
 import { LEVELS } from './levels.ts';
@@ -31,8 +32,8 @@ const app = bridge?.isNativePlatform() ? bridge : null;
 
 // --- Guardado local ---
 type Run = { id: string; conflicts: number; resets: number; level: string; start: string; seconds: number; taps: number; undos: number; hints: number; won: boolean };
-type Save = { done: number[]; daily: string; streak: number; mute: boolean; quiet: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; avisos: NoticePrefs; seen: string[] };
-const save: Save = { done: [], daily: '', streak: 0, mute: false, quiet: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
+type Save = { done: number[]; daily: string; streak: number; mute: boolean; quiet: boolean; plain: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; avisos: NoticePrefs; seen: string[] };
+const save: Save = { done: [], daily: '', streak: 0, mute: false, quiet: false, plain: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
 try { Object.assign(save, JSON.parse(localStorage.getItem('faroles') || '{}')); } catch { /* sin guardado previo */ }
 if (save.done.length) save.tut = true; // quien ya jugaba no repite el tutorial
 if (save.done.some(i => i >= 12)) save.mir = true;
@@ -331,9 +332,16 @@ let viewLit = -1;
 function drawView(lit: number) {
   const c = $<HTMLCanvasElement>('view'); if (c.hidden || lit === viewLit) return;
   viewLit = lit; const g = c.getContext('2d')!, r = c.width / 390; g.setTransform(r, 0, 0, r, 0, 0);
-  scene(g, world, 390, c.height / r, 5, lit); scene.front(g, world, 390, c.height / r, 0);
+  scene(g, world, 390, c.height / r, 5, lit, !save.plain); scene.front(g, world, 390, c.height / r, 0);
 }
 const draw = () => { if (!raf) raf = requestAnimationFrame(paint); };
+const beside = (i: number) => [i % p.w ? i - 1 : -1, i % p.w < p.w - 1 ? i + 1 : -1, i - p.w, i + p.w].filter(j => p.cells[j] === '.');
+let blinking = -1; // de vez en cuando parpadea una casa; el resto del tiempo el tablero está quieto
+if (!calm) setInterval(() => {
+  if ($('game').hidden || document.hidden || save.plain || won || !p) return;
+  const all = p.cells.flatMap((c, i) => c === '#' || (c >= '0' && c <= '4') ? [i] : []); if (!all.length) return;
+  blinking = all[Math.floor(Math.random() * all.length)]; draw(); setTimeout(() => { blinking = -1; draw(); }, 140);
+}, 1900);
 function paint(now: number) {
   raf = 0; if ($('game').hidden) return;
   const g = board.getContext('2d')!, z = size; let moving = false;
@@ -383,7 +391,9 @@ function paint(now: number) {
         const t = calm ? 1 : (now - wave - (x + y) / z * 55) / 320; if (t < 1) moving = true;
         const v = Math.min(1, Math.max(0, t)); glow = Math.max(glow, v); lift = Math.sin(v * Math.PI) * z * .14;
       }
-      house(g, x, y - lift, z, i * 7 + level, glow, k < 0 ? '' : c, state, world);
+      let mood: Mood | '' = '';
+      if (!save.plain) { mood = won ? 'happy' : moodOf(state, beside(i).some(j => st.lit.has(j))); if (i === blinking && mood !== 'happy') mood = `${mood}zz` as Mood; if (mood === 'happy') glow = Math.max(glow, .55); }
+      house(g, x, y - lift, z, i * 7 + level, glow, k < 0 ? '' : c, state, world, mood);
     }
     if (i === focus || i === cursor || rings.has(i)) { box(g, x + z * .06, y + z * .06, z * .88, z * .88, z * .12); g.strokeStyle = '#0c1222aa'; g.lineWidth = z * .1; g.stroke(); g.strokeStyle = '#fff'; g.lineWidth = z * .06; g.stroke(); }
   });
@@ -549,7 +559,7 @@ async function card(i: number) { // ficha de un nivel superado
     const x = k % q.w * z, y = Math.floor(k / q.w) * z, m = c === '/' || c === '\\';
     if (c === '.' || m) { g.fillStyle = m ? mix(t.page, t.tile, .5) : t.tile; box(g, x + 1, y + 1, z - 2, z - 2, z * .14); g.fill(); }
     if (m) { g.strokeStyle = '#d8f3ff'; g.lineWidth = z * .12; g.lineCap = 'round'; g.beginPath(); g.moveTo(x + z * .22, y + z * (c === '/' ? .78 : .22)); g.lineTo(x + z * .78, y + z * (c === '/' ? .22 : .78)); g.stroke(); }
-    else if (c !== '.') house(g, x, y, z, k * 7 + i, 1, c === '#' ? '' : c, '', t);
+    else if (c !== '.') house(g, x, y, z, k * 7 + i, 1, c === '#' ? '' : c, save.plain ? '' : 'ok', t, save.plain ? '' : 'happy');
   });
   const d = $<HTMLDialogElement>('ficha'); $('again').onclick = () => { d.close(); void open(i); }; d.showModal();
 }
@@ -563,6 +573,7 @@ function lane() { // una calle del barrio actual: se enciende con el sonido
 function settings() {
   ticket++; screen('settings');
   $('mute').setAttribute('aria-checked', String(!save.mute)); $('muteInfo').textContent = save.mute ? 'Apagado, también la vibración.' : 'Encendido, con vibración.';
+  $('faces').setAttribute('aria-checked', String(!save.plain)); $('facesInfo').textContent = save.plain ? 'Solo se ven los números.' : 'Te dicen cómo va cada casa.';
   const bg = !save.mute && !save.quiet; $('quiet').setAttribute('aria-checked', String(bg)); $<HTMLButtonElement>('quiet').disabled = save.mute; $('quietInfo').textContent = save.mute ? 'Necesita el sonido encendido.' : bg ? 'Cada barrio suena distinto.' : 'Apagado.';
   const a = save.avisos, on = [a.reto && `reto a las ${a.hora}:00`, a.barrio && 'volver al barrio', a.push && 'novedades'].filter(Boolean).join(', ');
   $('alertsInfo').textContent = on ? on[0].toUpperCase() + on.slice(1) + '.' : 'Apagados.';
@@ -571,6 +582,7 @@ function settings() {
 $('gear').onclick = () => { showUpdate(); settings(); void readFeed().catch(() => {}); };
 $('leave').onclick = () => home(true);
 $('mute').onclick = () => { save.mute = !save.mute; store(); settings(); chime(3, 0, .35, .12); ambient(0); };
+$('faces').onclick = () => { save.plain = !save.plain; store(); settings(); };
 $('quiet').onclick = () => { save.quiet = !save.quiet; store(); settings(); ambient(0); };
 $('priv').onclick = $('hello').onclick = () => {
   $('appPrivacy').hidden = !app; $('privacy').hidden = !save.adPrivacy; $('privacy').textContent = 'Privacidad de los anuncios';
@@ -648,7 +660,7 @@ async function checkNews() {
 }
 function showUpdate(checked = false) { // fila «Actualizar» de Ajustes
   $('update').classList.toggle('new', !!fresher);
-  $('updateInfo').textContent = fresher ? `Ya está la ${fresher.version}. Tienes la __VERSION__.` : checked ? 'Faroles __VERSION__, la última versión.' : 'Tienes Faroles __VERSION__.';
+  $('updateInfo').textContent = fresher ? `Ya está la ${fresher.version}. Tienes la __VERSION__.` : checked ? 'Faroles __VERSION__, al día.' : 'Tienes Faroles __VERSION__.';
 }
 $('update').hidden = !app || TIENDA !== 'apk'; $('version').hidden = !$('update').hidden;
 $('update').onclick = () => { location.href = fresher?.link ?? DOWNLOAD; }; // la app abre los enlaces de fuera en el navegador

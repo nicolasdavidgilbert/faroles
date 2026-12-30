@@ -1,4 +1,4 @@
-import { box, fit, house, lantern, mix, scene, WORLDS } from './art.ts';
+import { box, fit, house, lantern, mix, moodOf, scene, WORLDS } from './art.ts';
 import { parse, status } from './engine.ts';
 
 export const DEMO = ['.#..', '....', '..#.', '#...']; // sin simetría de giro: las calles libres no deben formar símbolos
@@ -31,7 +31,10 @@ function view(canvas: HTMLCanvasElement, rows: string[], lamps: number[], z: num
     p.cells.forEach((c, i) => {
       const [x, y] = at(i), k = p.clues.findIndex(q => q.cell === i);
       if (s[i] === 1) lantern(g, x, y, z, 1, st.conflicts.has(i));
-      else if (c !== '.') house(g, x, y, z, i * 7 + seed, st.won ? 1 : k >= 0 && st.clues[k] === 'ok' ? .55 : .1, k < 0 ? '' : c, k < 0 ? '' : st.clues[k]);
+      else if (c !== '.') {
+        const near = [i % p.w ? i - 1 : -1, i % p.w < p.w - 1 ? i + 1 : -1, i - p.w, i + p.w].some(j => st.lit.has(j)), mood = st.won ? 'happy' : moodOf(k < 0 ? '' : st.clues[k], near);
+        house(g, x, y, z, i * 7 + seed, st.won ? 1 : mood === 'happy' ? .55 : .1, k < 0 ? '' : c, k < 0 ? '' : st.clues[k], WORLDS[0], mood);
+      }
       if (i === cursor) { g.strokeStyle = '#fff'; g.lineWidth = z * .05; box(g, x + z * .06, y + z * .06, z * .88, z * .88, z * .12); g.stroke(); }
     });
     if (moving) draw(); else last = 0;
