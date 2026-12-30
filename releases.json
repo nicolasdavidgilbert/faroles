@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.10.0",
+    "date": "2026-12-30T15:38:59Z",
+    "notes": [
+      "Las casas tienen cara: se asustan a oscuras, sonríen con su número correcto y se sorprenden si les sobran faroles.",
+      "El número está ahora en el tejado.",
+      "En Ajustes puedes quitar las caras."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.10.0/faroles-0.10.0.apk",
+    "size": 9257297,
+    "sha256": "a3b11ae67739f8de17ab05324ecdc589ebcf4f4f3db9b9470322bc0ad7d8fcda"
+  },
+  {
     "version": "0.9.1",
     "date": "2026-12-30T12:57:51Z",
     "notes": [
