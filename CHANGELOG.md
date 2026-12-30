@@ -1,5 +1,10 @@
 # Versiones de la app Android
 
+## 0.9.0
+- Cada barrio tiene su sonido: grillos, viento, olas, hoguera, burbujas, hojas, lluvia, dunas o espacio.
+- Los faroles suenan distinto en cada barrio.
+- En Ajustes puedes apagar solo el ambiente.
+
 ## 0.8.0
 - El mapa es ahora la pantalla principal: un camino continuo desde el casco antiguo hasta la Luna.
 - Cada nivel es una luz del camino y las casas se encienden a tu paso.

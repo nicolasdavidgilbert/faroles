@@ -104,3 +104,4 @@ h1{font-size:30px}
 .rows{gap:8px}
 }
 @media (max-width:350px){h1{font-size:28px}#where{font-size:14px}}
+@media (max-height:700px){#lane{display:none}}

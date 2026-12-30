@@ -7,6 +7,7 @@ import { fit, box, house, lantern, mix, scene, skin, worldAt, worldName, WORLDS 
 import { drawArea, drawMarker, MAP, mapNode } from './mapa.ts';
 import type { World } from './art.ts';
 import { LEVELS } from './levels.ts';
+import { VOICES, ambience, pitch } from './sonido.ts';
 import { MIRROR, TUTORIAL } from './tutorial.ts';
 import type { Lesson } from './tutorial.ts';
 
@@ -18,6 +19,7 @@ function wear(t: World) { // viste la interfaz con los colores del barrio
   world = t; const e = document.documentElement.style;
   for (const [k, v] of Object.entries(skin(t))) e.setProperty('--' + k, v);
   document.querySelector('meta[name=theme-color]')!.setAttribute('content', t.page);
+  ambient();
 }
 const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 const dayNum = (k: string) => Math.round(Date.parse(k + 'T00:00:00Z') / 864e5);
@@ -29,8 +31,8 @@ const app = bridge?.isNativePlatform() ? bridge : null;
 
 // --- Guardado local ---
 type Run = { id: string; conflicts: number; resets: number; level: string; start: string; seconds: number; taps: number; undos: number; hints: number; won: boolean };
-type Save = { done: number[]; daily: string; streak: number; mute: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; avisos: NoticePrefs; seen: string[] };
-const save: Save = { done: [], daily: '', streak: 0, mute: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
+type Save = { done: number[]; daily: string; streak: number; mute: boolean; quiet: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; avisos: NoticePrefs; seen: string[] };
+const save: Save = { done: [], daily: '', streak: 0, mute: false, quiet: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
 try { Object.assign(save, JSON.parse(localStorage.getItem('faroles') || '{}')); } catch { /* sin guardado previo */ }
 if (save.done.length) save.tut = true; // quien ya jugaba no repite el tutorial
 if (save.done.some(i => i >= 12)) save.mir = true;
@@ -85,21 +87,52 @@ addEventListener('online', () => void flush());
 
 // --- Sonido ---
 let audio: AudioContext | null = null;
-function note(freq: number, at = 0, len = 0.35, vol = 0.12, type: OscillatorType = 'triangle') {
+function note(freq: number, at = 0, len = 0.35, vol = 0.12, type: OscillatorType = 'triangle', soft = .012, from = freq) {
   if (save.mute) return;
   try {
     audio ||= new AudioContext();
     if (audio.state === 'suspended') void audio.resume();
     const o = audio.createOscillator(), g = audio.createGain(), t = audio.currentTime + at;
-    o.type = type; o.frequency.value = freq;
+    o.type = type; o.frequency.setValueAtTime(from, t); if (from !== freq) o.frequency.exponentialRampToValueAtTime(freq, t + len * .4);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.exponentialRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(vol, t + soft);
     g.gain.exponentialRampToValueAtTime(0.0001, t + len);
     o.connect(g).connect(audio.destination); o.start(t); o.stop(t + len + 0.02);
   } catch { /* sin audio */ }
 }
-const SCALE = [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24];
-const tone = (n: number) => 262 * 2 ** (SCALE[Math.min(n, SCALE.length - 1)] / 12);
+/** Nota n de la escala del barrio, con su timbre. */
+function chime(n: number, at: number, len: number, vol: number) {
+  const v = VOICES[world.id], f = pitch(v, n), l = len * v.len, one = (t: number, k: number) => {
+    note(f, t, l, vol * v.vol * k, v.wave, v.soft, f * (v.glide ?? 1));
+    if (v.over) note(f * v.over[0], t, l * .5, vol * v.vol * v.over[1] * k, 'sine');
+  };
+  one(at, 1); if (v.echo) one(at + v.echo, .35);
+}
+// Ambiente de fondo: el del barrio que se ve. Empieza con el primer toque, nunca solo.
+const beds = new Map<string, Promise<AudioBuffer>>();
+let bed: { id: string; src: AudioBufferSourceNode; g: GainNode } | null = null, bedTimer = 0, touched = false;
+const wantBed = () => touched && !save.mute && !save.quiet && !adBusy ? world.id : '';
+function ambient(wait = 350) { clearTimeout(bedTimer); bedTimer = window.setTimeout(() => void changeBed(), wait); }
+async function changeBed() {
+  const id = wantBed(); if ((bed?.id ?? '') === id) return;
+  try {
+    let buffer: AudioBuffer | null = null;
+    if (id) {
+      audio ||= new AudioContext(); if (audio.state === 'suspended' && !document.hidden) void audio.resume();
+      if (!beds.has(id)) beds.set(id, ambience(id)); if (beds.size > 3) beds.delete(beds.keys().next().value!);
+      buffer = await beds.get(id)!; if (wantBed() !== id || (bed?.id ?? '') === id) return; // mientras tanto cambió de barrio
+    }
+    const t = audio!.currentTime, old = bed; bed = null;
+    if (old) { old.g.gain.cancelScheduledValues(t); old.g.gain.setTargetAtTime(0, t, .3); old.src.stop(t + 2); }
+    if (buffer) {
+      const src = audio!.createBufferSource(), g = audio!.createGain(); src.buffer = buffer; src.loop = true;
+      g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(1, t, .5); src.connect(g).connect(audio!.destination); src.start(); bed = { id, src, g };
+    }
+  } catch { beds.delete(id); /* sin audio */ }
+}
+function wake() { if (audio?.state === 'suspended') void audio.resume(); if (!touched) { touched = true; ambient(0); } }
+addEventListener('pointerup', wake); addEventListener('keydown', wake);
+document.addEventListener('visibilitychange', () => { if (document.hidden) void audio?.suspend(); else if (touched) void audio?.resume(); });
 const buzz = (ms: number) => { if (!save.mute && navigator.vibrate) navigator.vibrate(ms); };
 
 // --- Niveles infinitos: se preparan en segundo plano mientras juegas ---
@@ -214,7 +247,7 @@ function setCell(i: number, v: number) {
   const fresh = update(v === 1 ? i : -1);
   if (won) return;
   if (v === 1 && st.conflicts.has(i)) { run.conflicts++; note(150, 0, .22, .12, 'sawtooth'); buzz(35); }
-  else if (v === 1) { buzz(10); for (let k = 0; k < Math.min(fresh, 7); k++) note(tone(k), k * .045, .3, .08); }
+  else if (v === 1) { buzz(10); for (let k = 0; k < Math.min(fresh, 7); k++) chime(k, k * .045, .3, .08); }
   else note(v === 2 ? 330 : 220, 0, .1, .06);
   explain();
 }
@@ -267,7 +300,7 @@ function win() {
     }
   } else if (!save.done.includes(level)) save.done.push(level);
   mark(); buzz(60); if (isDaily) rearm();
-  [0, 2, 3, 5, 7].forEach((k, n) => note(tone(k), .25 + n * .09, .7, .11));
+  [0, 2, 3, 5, 7].forEach((k, n) => chime(k, .25 + n * .09, .7, .11));
   coach('');
   setTimeout(() => {
     if (!won) return;
@@ -383,9 +416,9 @@ async function refill() {
   if (adBusy) return;
   if (!app) { coach('Has gastado tus 3 pistas. En la app para Android puedes conseguir más.'); return; }
   const at = run.id, here = () => run.id === at && !won && !$('game').hidden, seconds = clock();
-  adBusy = true; tipButton();
+  adBusy = true; tipButton(); ambient(0);
   const r = await watchAd(app, { muted: save.mute, wanted: here, onReward: () => { save.tips++; store(); }, onPrivacy: () => { save.adPrivacy = true; store(); } });
-  adBusy = false; tipButton();
+  adBusy = false; tipButton(); ambient(0);
   if (!here()) return;
   if (r !== 'none') { spent = seconds * 1000; t0 = performance.now(); } // el vídeo no cuenta como tiempo de juego
   coach(r === 'reward' ? 'Has ganado una pista. Úsala cuando quieras.' : r === 'closed' ? 'Para ganar la pista hay que ver el vídeo entero.' : 'Ahora no hay ningún vídeo disponible. Comprueba la conexión o prueba más tarde.');
@@ -530,13 +563,15 @@ function lane() { // una calle del barrio actual: se enciende con el sonido
 function settings() {
   ticket++; screen('settings');
   $('mute').setAttribute('aria-checked', String(!save.mute)); $('muteInfo').textContent = save.mute ? 'Apagado, también la vibración.' : 'Encendido, con vibración.';
+  const bg = !save.mute && !save.quiet; $('quiet').setAttribute('aria-checked', String(bg)); $<HTMLButtonElement>('quiet').disabled = save.mute; $('quietInfo').textContent = save.mute ? 'Necesita el sonido encendido.' : bg ? 'Cada barrio suena distinto.' : 'Apagado.';
   const a = save.avisos, on = [a.reto && `reto a las ${a.hora}:00`, a.barrio && 'volver al barrio', a.push && 'novedades'].filter(Boolean).join(', ');
   $('alertsInfo').textContent = on ? on[0].toUpperCase() + on.slice(1) + '.' : 'Apagados.';
   $('version').textContent = 'Faroles __VERSION__'; lane();
 }
 $('gear').onclick = settings;
 $('leave').onclick = () => home(true);
-$('mute').onclick = () => { save.mute = !save.mute; store(); settings(); note(523); };
+$('mute').onclick = () => { save.mute = !save.mute; store(); settings(); chime(3, 0, .35, .12); ambient(0); };
+$('quiet').onclick = () => { save.quiet = !save.quiet; store(); settings(); ambient(0); };
 $('priv').onclick = $('hello').onclick = () => {
   $('appPrivacy').hidden = !app; $('privacy').hidden = !save.adPrivacy; $('privacy').textContent = 'Privacidad de los anuncios';
   const d = $<HTMLDialogElement>('privacidad'); d.showModal(); d.scrollTop = 0;
