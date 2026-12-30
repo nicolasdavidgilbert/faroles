@@ -39,4 +39,5 @@ La web tiene tres páginas: `/` (presentación), `/jugar` (el juego) y `/android
 
 - **Al abrir el juego:** `avisos.json` se genera solo. La versión nueva sale de `releases.json`. Para mandar un mensaje, rellena `src/aviso.json` con un `id` distinto cada vez y publica la web.
 - **Recordatorios del móvil:** reto diario y vuelta al barrio (`src/avisos.ts`). Son opcionales y a hora aproximada.
+- **Aviso de versión nueva:** `npm run release` lo envía al terminar, a quien tenga «Novedades». Necesita una cuenta de servicio de Firebase en `~/.config/faroles-push/cuenta.json` (permisos 600, nunca en el repo). `npm run avisar -- --probar` comprueba la conexión sin enviar nada.
 - **Push:** solo se incluye si existe `android/app/google-services.json` (no está en el repo). Se envía desde la consola de Firebase, con el dato opcional `go=reto` para abrir el reto.

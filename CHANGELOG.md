@@ -1,5 +1,8 @@
 # Versiones de la app Android
 
+## 0.10.1
+- Las versiones nuevas se avisan solas a quien tiene «Novedades» activado.
+
 ## 0.10.0
 - Las casas tienen cara: se asustan a oscuras, sonríen con su número correcto y se sorprenden si les sobran faroles.
 - El número está ahora en el tejado.

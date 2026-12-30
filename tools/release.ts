@@ -4,6 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import { announce } from './avisar.ts';
 
 const root = fileURLToPath(new URL('../', import.meta.url)), REPO = 'nicolasdavidgilbert/faroles';
 const run = (cmd: string, args: string[], cwd = root) => execFileSync(cmd, args, { cwd, stdio: 'inherit' });
@@ -58,3 +59,8 @@ for (let i = 0; i < 45; i++) {
 }
 if (saved !== 400) stop(`¡Atención! La versión está publicada, pero la API de partidas responde ${saved || 'nada'} en vez de 400.`);
 console.log('La API de partidas responde bien.');
+
+// Lo último: solo se avisa de una versión que ya se puede descargar. Si falla, la publicación sigue siendo válida.
+const sent = await announce(version, notes!.split('\n').map(l => l.trim()).filter(l => l.startsWith('- ')).map(l => l.slice(2)));
+console.log(sent.text);
+if (!sent.ok) console.log('Cuando lo arregles: npm run avisar');

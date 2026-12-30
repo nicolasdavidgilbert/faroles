@@ -1,6 +1,6 @@
 {
   "name": "faroles",
-  "version": "0.10.0",
+  "version": "0.10.1",
   "private": true,
   "type": "module",
   "engines": {
@@ -13,6 +13,7 @@
     "build": "node tools/build.ts",
     "android": "npm run build && cap sync android && cd android && ./gradlew assembleDebug assembleRelease",
     "release": "node tools/release.ts",
+    "avisar": "node tools/avisar.ts",
     "report": "vercel env run -e production -- node tools/db.ts report"
   },
   "dependencies": {

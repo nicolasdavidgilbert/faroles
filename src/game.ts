@@ -32,8 +32,8 @@ const app = bridge?.isNativePlatform() ? bridge : null;
 
 // --- Guardado local ---
 type Run = { id: string; conflicts: number; resets: number; level: string; start: string; seconds: number; taps: number; undos: number; hints: number; won: boolean };
-type Save = { done: number[]; daily: string; streak: number; mute: boolean; quiet: boolean; plain: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; avisos: NoticePrefs; seen: string[] };
-const save: Save = { done: [], daily: '', streak: 0, mute: false, quiet: false, plain: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
+type Save = { done: number[]; daily: string; streak: number; mute: boolean; quiet: boolean; plain: boolean; tut: boolean; mir: boolean; player: string; tester: string; pending: string[]; runs: Run[]; tips: number; adPrivacy: boolean; resent: boolean; canal: string; avisos: NoticePrefs; seen: string[] };
+const save: Save = { done: [], daily: '', streak: 0, mute: false, quiet: false, plain: false, tut: false, mir: false, player: '', tester: '', pending: [], runs: [], tips: 3, adPrivacy: false, resent: false, canal: '', avisos: { reto: false, hora: 19, barrio: false, push: false }, seen: [] };
 try { Object.assign(save, JSON.parse(localStorage.getItem('faroles') || '{}')); } catch { /* sin guardado previo */ }
 if (save.done.length) save.tut = true; // quien ya jugaba no repite el tutorial
 if (save.done.some(i => i >= 12)) save.mir = true;
@@ -600,7 +600,12 @@ $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('s
 const doneToday = () => save.daily === dayKey();
 const rearm = () => { if (app) void armNotices(app, save.avisos, doneToday); };
 let pushDone = (_ok: boolean) => {};
-function registerPush(): Promise<boolean> { // activada de verdad solo cuando Google entrega el código
+async function joinChannel(): Promise<boolean> { // Google pide no repetir la suscripción más de una vez al mes
+  const month = dayKey().slice(0, 7); if (save.canal === month) return true;
+  try { await app!.nativePromise('Novedades', 'subscribe'); save.canal = month; store(); return true; } catch { return false; }
+}
+function registerPush(): Promise<boolean> { // activada de verdad solo cuando Google entrega el código y acepta el canal
+  save.canal = '';
   return new Promise(done => {
     const t = setTimeout(() => pushDone(false), 20_000);
     pushDone = ok => { clearTimeout(t); pushDone = () => {}; done(ok); };
@@ -678,7 +683,7 @@ function follow(go: unknown) { // al tocar una notificación
 if (app) {
   app.addListener('LocalNotifications', 'localNotificationActionPerformed', e => follow(e?.notification?.extra?.go));
   if (PUSH) {
-    app.addListener('PushNotifications', 'registration', () => pushDone(true));
+    app.addListener('PushNotifications', 'registration', () => void joinChannel().then(ok => pushDone(ok)));
     app.addListener('PushNotifications', 'registrationError', () => pushDone(false));
     app.addListener('PushNotifications', 'pushNotificationActionPerformed', e => void openPush(e?.notification?.data?.go));
     app.addListener('PushNotifications', 'pushNotificationReceived', async e => { // con el juego abierto Android no la muestra
