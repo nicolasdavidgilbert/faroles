@@ -1,5 +1,17 @@
 [
   {
+    "version": "0.9.0",
+    "date": "2026-12-30T12:43:50Z",
+    "notes": [
+      "Cada barrio tiene su sonido: grillos, viento, olas, hoguera, burbujas, hojas, lluvia, dunas o espacio.",
+      "Los faroles suenan distinto en cada barrio.",
+      "En Ajustes puedes apagar solo el ambiente."
+    ],
+    "url": "https://github.com/nicolasdavidgilbert/faroles/releases/download/v0.9.0/faroles-0.9.0.apk",
+    "size": 9255465,
+    "sha256": "442e46becdb6a40885ab5ecb6a029c26bb97ffb7a6cf8724d3f92ac7c17a7513"
+  },
+  {
     "version": "0.8.0",
     "date": "2026-12-28T21:26:48Z",
     "notes": [
