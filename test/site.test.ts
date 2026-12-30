@@ -7,11 +7,13 @@ import { androidPage } from '../tools/android-page.ts';
 const at = (f: string) => new URL('../' + f, import.meta.url);
 execFileSync(process.execPath, ['--disable-warning=ExperimentalWarning', 'tools/build.ts'], { cwd: at('.') });
 
-test('la app solo lleva el juego: ni landing, ni descargas, ni enlaces a ellas', () => {
+test('la app solo lleva el juego: ni landing ni descargas, y un único enlace para actualizarse', () => {
   assert.deepEqual(readdirSync(at('dist-app/')), ['index.html']);
   const app = readFileSync(at('dist-app/index.html'), 'utf8');
   assert.ok(app.includes('id="board"'));
-  assert.ok(!/href="\/|\/android|landing|releases/i.test(app));
+  const link = "'https://faroles.nicogilbert.es/android'";
+  assert.equal(app.split(link).length, 2, 'solo el botón de actualizar, que abre el navegador');
+  assert.ok(!/href="\/|\/android|landing|releases/i.test(app.replace(link, '')));
   assert.equal(JSON.parse(readFileSync(at('capacitor.config.json'), 'utf8')).webDir, 'dist-app');
   const manifest = readFileSync(at('android/app/src/main/AndroidManifest.xml'), 'utf8');
   assert.ok(manifest.includes('android:path="/jugar"'), 'la app solo captura /jugar');

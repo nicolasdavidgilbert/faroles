@@ -1,5 +1,9 @@
 # Versiones de la app Android
 
+## 0.9.1
+- En Ajustes hay un botón para actualizar la app, que te dice si hay una versión nueva.
+- Al tocar la notificación de una versión nueva se abre directamente la página de descarga.
+
 ## 0.9.0
 - Cada barrio tiene su sonido: grillos, viento, olas, hoguera, burbujas, hojas, lluvia, dunas o espacio.
 - Los faroles suenan distinto en cada barrio.

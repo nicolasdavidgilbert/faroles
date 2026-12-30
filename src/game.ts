@@ -1,5 +1,5 @@
 import { adPrivacy, watchAd } from './ads.ts';
-import { armNotices, noticesAllowed, pickNews, PUSH, setPush, TIENDA } from './avisos.ts';
+import { armNotices, noticesAllowed, pendingUpdate, pickNews, PUSH, setPush, TIENDA } from './avisos.ts';
 import type { NoticePrefs } from './avisos.ts';
 import { daily, endless, FIXED, hint, parse, status } from './engine.ts';
 import type { Puzzle } from './engine.ts';
@@ -568,7 +568,7 @@ function settings() {
   $('alertsInfo').textContent = on ? on[0].toUpperCase() + on.slice(1) + '.' : 'Apagados.';
   $('version').textContent = 'Faroles __VERSION__'; lane();
 }
-$('gear').onclick = settings;
+$('gear').onclick = () => { showUpdate(); settings(); void readFeed().catch(() => {}); };
 $('leave').onclick = () => home(true);
 $('mute').onclick = () => { save.mute = !save.mute; store(); settings(); chime(3, 0, .35, .12); ambient(0); };
 $('quiet').onclick = () => { save.quiet = !save.quiet; store(); settings(); ambient(0); };
@@ -628,16 +628,34 @@ function showNews(n: { id: string; text: string; button: string; link: string })
   $('newsNo').textContent = n.link ? 'Ahora no' : 'Entendido';
   $('newsNo').onclick = () => { $('news').hidden = true; save.seen = [...save.seen.filter(x => x !== n.id), n.id].slice(-20); store(); };
 }
-let newsAt = -Infinity;
+let newsAt = -Infinity, fresher: { version: string; link: string } | null = null;
+const DOWNLOAD = 'https://faroles.nicogilbert.es/android', install = () => ({ version: '__VERSION__', app: !!app, store: TIENDA });
+async function readFeed() { // lo que hay publicado ahora; lanza si no hay conexión
+  const stop = new AbortController(), t = setTimeout(() => stop.abort(), 6000);
+  try {
+    const r = await fetch((app ? 'https://faroles.nicogilbert.es' : '') + '/avisos.json', { cache: 'no-store', signal: stop.signal });
+    if (!r.ok) throw Error(String(r.status));
+    const data = await r.json(); fresher = pendingUpdate(data, install()); showUpdate(true); return data;
+  } finally { clearTimeout(t); }
+}
 async function checkNews() {
   if (performance.now() - newsAt < 36e5 || !location.protocol.startsWith('http')) return;
   newsAt = performance.now();
   try {
-    const r = await fetch((app ? 'https://faroles.nicogilbert.es' : '') + '/avisos.json', { cache: 'no-store' });
-    if (!r.ok) return;
-    const n = pickNews(await r.json(), { version: '__VERSION__', app: !!app, store: TIENDA, seen: save.seen, today: dayKey() });
+    const n = pickNews(await readFeed(), { ...install(), seen: save.seen, today: dayKey() });
     if (n) showNews(n);
   } catch { newsAt = -Infinity; /* sin conexión: se mira la próxima vez */ }
+}
+function showUpdate(checked = false) { // fila «Actualizar» de Ajustes
+  $('update').classList.toggle('new', !!fresher);
+  $('updateInfo').textContent = fresher ? `Ya está la ${fresher.version}. Tienes la __VERSION__.` : checked ? 'Faroles __VERSION__, la última versión.' : 'Tienes Faroles __VERSION__.';
+}
+$('update').hidden = !app || TIENDA !== 'apk'; $('version').hidden = !$('update').hidden;
+$('update').onclick = () => { location.href = fresher?.link ?? DOWNLOAD; }; // la app abre los enlaces de fuera en el navegador
+/** Al tocar un mensaje nuestro: si hay versión nueva, a descargarla; si no, al juego. */
+async function openPush(go: unknown) {
+  try { await readFeed(); } catch { /* sin conexión: se abre el juego */ }
+  if (fresher) location.href = fresher.link; else follow(go);
 }
 function follow(go: unknown) { // al tocar una notificación
   if (go !== 'reto' || doneToday() || (inLesson && !$('game').hidden)) return;
@@ -650,10 +668,12 @@ if (app) {
   if (PUSH) {
     app.addListener('PushNotifications', 'registration', () => pushDone(true));
     app.addListener('PushNotifications', 'registrationError', () => pushDone(false));
-    app.addListener('PushNotifications', 'pushNotificationActionPerformed', e => follow(e?.notification?.data?.go));
-    app.addListener('PushNotifications', 'pushNotificationReceived', e => { // con el juego abierto Android no la muestra
+    app.addListener('PushNotifications', 'pushNotificationActionPerformed', e => void openPush(e?.notification?.data?.go));
+    app.addListener('PushNotifications', 'pushNotificationReceived', async e => { // con el juego abierto Android no la muestra
       const text = [e?.title, e?.body].filter(x => typeof x === 'string' && x).join('. ').slice(0, 300);
-      if (text) showNews({ id: 'push', text, button: '', link: '' });
+      if (!text) return;
+      try { await readFeed(); } catch { /* sin conexión: solo el texto */ }
+      showNews({ id: 'push', text, button: fresher ? 'Actualizar' : '', link: fresher?.link ?? '' });
     });
     if (save.avisos.push) void noticesAllowed(app).then(ok => { if (ok) void setPush(app, true); });
   }

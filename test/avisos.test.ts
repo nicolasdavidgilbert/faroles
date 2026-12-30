@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { armNotices, newer, noticesAllowed, pickNews, planNotices, PUSH, setPush, TIENDA } from '../src/avisos.ts';
+import { armNotices, newer, noticesAllowed, pendingUpdate, pickNews, planNotices, PUSH, setPush, TIENDA } from '../src/avisos.ts';
 import { noticesFile, usePush } from '../tools/avisos.ts';
 
 const file = (f: string) => readFileSync(new URL('../' + f, import.meta.url), 'utf8');
@@ -19,6 +19,11 @@ test('avisa de una versión nueva solo en la app instalada por APK', () => {
   assert.equal(pickNews(feed(), o({ app: false })), null);
   assert.equal(pickNews(feed(), o({ store: 'play' })), null, 'en Play no se puede ofrecer un APK');
   assert.equal(pickNews(feed({ version: '0.6.0' }), o()), null);
+});
+test('el botón de actualizar sigue disponible aunque se cierre el aviso, y solo lleva a nuestra web', () => {
+  assert.deepEqual(pendingUpdate(feed(), o()), { version: '0.6.1', link: SITE + 'android' });
+  for (const x of [{ app: false }, { store: 'play' }, { version: '0.6.1' }, { version: '0.7.0' }]) assert.equal(pendingUpdate(feed(), o(x)), null);
+  for (const d of [null, 'x', {}, feed({ descarga: 'https://otra.es/' }), feed({ descarga: 7 }), feed({ version: 9 })]) assert.equal(pendingUpdate(d, o()), null);
 });
 test('«Ahora no» calla la versión hasta mañana', () => {
   const seen = [pickNews(feed(), o())!.id];

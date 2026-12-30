@@ -15,17 +15,25 @@ export function newer(a: string, b: string): boolean {
   return i >= 0 && x[i] > y[i];
 }
 
+type Install = { version: string; app: boolean; store: string };
+const siteLink = (v: unknown) => typeof v === 'string' && v.length <= 200 && v.startsWith(SITE) ? v : '';
+/** Versión publicada que esta app aún no tiene, con la página de descarga. */
+export function pendingUpdate(data: any, o: Install): { version: string; link: string } | null {
+  const v = data?.version, link = siteLink(data?.descarga);
+  return o.app && o.store === 'apk' && typeof v === 'string' && v.length <= 12 && newer(v, o.version) && link ? { version: v, link } : null;
+}
+
 // Qué mostrar al abrir. El archivo viene de la red: lo que no cuadra se ignora.
-export function pickNews(data: any, o: { version: string; app: boolean; store: string; seen: string[]; today: string }): News | null {
+export function pickNews(data: any, o: Install & { seen: string[]; today: string }): News | null {
   const str = (v: unknown, max: number) => typeof v === 'string' && v.length <= max ? v : '';
-  const link = (v: unknown) => { const s = str(v, 200); return s.startsWith(SITE) ? s : ''; };
-  if (o.app && o.store === 'apk' && newer(str(data?.version, 12), o.version) && link(data.descarga)) {
-    const id = `v${data.version}@${o.today}`; // «Ahora no» lo calla solo hasta mañana
-    if (!o.seen.includes(id)) return { id, text: `Hay una versión nueva de Faroles: ${data.version}. Instálala encima, sin borrar esta.`, button: 'Actualizar', link: link(data.descarga) };
+  const up = pendingUpdate(data, o);
+  if (up) {
+    const id = `v${up.version}@${o.today}`; // «Ahora no» lo calla solo hasta mañana
+    if (!o.seen.includes(id)) return { id, text: `Hay una versión nueva de Faroles: ${up.version}. Instálala encima, sin borrar esta.`, button: 'Actualizar', link: up.link };
   }
   const a = data?.aviso, id = str(a?.id, 40), text = str(a?.texto, 200), until = str(a?.hasta, 10);
   if (!id || !text || o.seen.includes(id) || (until && until < o.today)) return null;
-  return { id, text, button: link(a.enlace) ? str(a.boton, 24) || 'Ver' : '', link: link(a.enlace) };
+  return { id, text, button: siteLink(a.enlace) ? str(a.boton, 24) || 'Ver' : '', link: siteLink(a.enlace) };
 }
 
 const DAILY = [101, 102, 103, 104, 105, 106, 107], BACK = 110;
